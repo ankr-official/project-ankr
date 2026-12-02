@@ -5,7 +5,6 @@
     },
     "dependencies": {
         "@aws-sdk/client-s3": "^3.1175.0",
-        "@google-cloud/storage": "^7.19.0",
         "dotenv": "^16.5.0",
         "firebase-admin": "^14.0.0",
         "firebase-functions": "^7.2.5",
