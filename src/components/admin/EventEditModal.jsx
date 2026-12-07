@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { useEventForm } from "../../hooks/useEventForm";
-import { buildSubmitData, inputClass, isValidUrl, parseTweetData, needsImageCopy } from "../../utils/eventFormUtils";
+import { buildSubmitData, inputClass, isValidUrl, parseTweetData, parsePostText, parseSnsPostUrl, needsImageCopy } from "../../utils/eventFormUtils";
+import { fetchInstagramPost } from "../../utils/adminApi";
 import { ModalShell, ModalCloseButton } from "../form/ModalShell";
 import { AutocompleteInput } from "../form/AutocompleteInput";
 import { LocationField } from "../form/LocationField";
@@ -10,6 +11,20 @@ import { toThumbUrl } from "../../utils/imageUtils";
 
 const UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+
+/** X(fxtwitter) / 인스타(fetchInstagramPost 함수) 게시물 → { text, parsed } */
+async function fetchSnsPost(target) {
+    if (target.type === "x") {
+        const res = await fetch(`https://api.fxtwitter.com/${target.user}/status/${target.id}`);
+        const data = await res.json();
+        if (data.code !== 200 || !data.tweet) throw new Error("tweet not found");
+        return { text: data.tweet.text || "", parsed: parseTweetData(data.tweet) };
+    }
+    const post = await fetchInstagramPost(target.id);
+    const parsed = parsePostText(post.text || "");
+    if (post.imgUrl) parsed.img_url = post.imgUrl;
+    return { text: post.text || "", parsed };
+}
 
 function FieldError({ message }) {
     if (!message) return null;
@@ -76,19 +91,16 @@ export default function EventEditModal({
         revalidate(form, imgUrl, null);
     };
 
-    // 제보 승인 시: SNS 링크(X)는 있지만 이미지가 없으면 이미지만 자동 크롤링
+    // 제보 승인 시: SNS 링크(X·인스타)는 있지만 이미지가 없으면 이미지만 자동 크롤링
     useEffect(() => {
         if (!isNew || !event?.event_url || event?.img_url) return;
-        const m = event.event_url.match(/(?:twitter\.com|x\.com)\/@?(\w+)\/status\/(\d+)/);
-        if (!m) return;
+        const target = parseSnsPostUrl(event.event_url);
+        if (!target) return;
         let cancelled = false;
         setIsAutoFetchingImage(true);
-        fetch(`https://api.fxtwitter.com/${m[1]}/status/${m[2]}`)
-            .then(res => res.json())
-            .then(data => {
-                if (cancelled || data.code !== 200 || !data.tweet) return;
-                const parsed = parseTweetData(data.tweet);
-                if (parsed.img_url) setImgUrl(parsed.img_url);
+        fetchSnsPost(target)
+            .then(({ parsed }) => {
+                if (!cancelled && parsed.img_url) setImgUrl(parsed.img_url);
             })
             .catch(() => {})
             .finally(() => { if (!cancelled) setIsAutoFetchingImage(false); });
@@ -116,22 +128,18 @@ export default function EventEditModal({
 
     const handleFetchTweet = async () => {
         setFetchError("");
-        const m = tweetUrl.match(/(?:twitter\.com|x\.com)\/@?(\w+)\/status\/(\d+)/);
-        if (!m) { setFetchError("트위터/X URL을 입력해주세요."); return; }
+        const target = parseSnsPostUrl(tweetUrl);
+        if (!target) { setFetchError("X 또는 인스타그램 게시물 URL을 입력해주세요."); return; }
         setIsFetching(true);
         try {
-            const res = await fetch(`https://api.fxtwitter.com/${m[1]}/status/${m[2]}`);
-            const data = await res.json();
-            if (data.code !== 200 || !data.tweet) throw new Error();
-            const parsed = parseTweetData(data.tweet);
-            set("event_url", `https://x.com/${m[1]}/status/${m[2]}`);
+            const { text: rawText, parsed } = await fetchSnsPost(target);
+            set("event_url", target.url);
             setImgUrl(parsed.img_url || "");
             setImageFile(null);
             if (!imageLinkOnly) {
                 const todayKST = new Date(new Date().getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
                 set("event_name", parsed.event_name || "");
                 set("schedule", parsed.schedule || todayKST);
-                const rawText = data.tweet.text || "";
                 const resolvedLocation = matchLocation(parsed.location, locationSuggestions)
                     || findLocationInText(rawText, locationSuggestions)
                     || parsed.location || "";
@@ -147,7 +155,7 @@ export default function EventEditModal({
             setErrors({});
             setSubmitted(false);
         } catch {
-            setFetchError("트윗 정보를 가져오지 못했습니다.");
+            setFetchError("게시물 정보를 가져오지 못했습니다.");
         } finally {
             setIsFetching(false);
         }
@@ -203,10 +211,10 @@ export default function EventEditModal({
 
             {/* Form */}
             <form id="event-edit-form" onSubmit={handleSubmit} className="px-6 py-5 space-y-5 overflow-y-auto flex-1">
-                {/* X URL로 가져오기 */}
+                {/* SNS(X·인스타) URL로 가져오기 */}
                 <div className="space-y-1.5">
                     <label className="block text-sm font-medium text-left pl-2 text-gray-700 dark:text-gray-300">
-                        X URL로 가져오기 (Beta)
+                        SNS URL로 가져오기
                     </label>
                     <div className="flex gap-2">
                         <input
@@ -214,7 +222,7 @@ export default function EventEditModal({
                             value={tweetUrl}
                             onChange={e => { setTweetUrl(e.target.value); setFetchError(""); }}
                             onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleFetchTweet(); } }}
-                            placeholder="https://x.com/..."
+                            placeholder="X 또는 인스타그램 게시물 URL"
                             className={`${inputClass} flex-1 min-w-0`}
                             disabled={isFetching}
                         />
@@ -239,11 +247,11 @@ export default function EventEditModal({
                             onChange={e => setImageLinkOnly(e.target.checked)}
                             className="w-3.5 h-3.5 rounded-sm accent-indigo-600"
                         />
-                        이미지와 링크만 가져오기
+                        링크와 이미지만
                     </label>
                     {!isNew && !imageLinkOnly && (
                         <p className="text-xs text-amber-600 dark:text-amber-400 pl-2">
-                            체크 해제 시 이벤트명·날짜·장소·장르·시간·기타 정보가 트윗 내용으로 덮어써집니다.
+                            체크 해제 시 이벤트명·날짜·장소·장르·시간·기타 정보가 게시물 내용으로 덮어써집니다.
                         </p>
                     )}
                 </div>

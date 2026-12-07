@@ -1021,3 +1021,74 @@ exports.uploadEventImage = onRequest(
     }
   },
 );
+
+// ── 인스타그램 게시물 가져오기 (admin "SNS URL로 가져오기") ──
+// 브라우저는 instagram.com을 직접 못 읽고, oginstagram.com(오픈소스 임베드 프록시, MIT)의 ActivityPub JSON은
+// CORS 헤더가 없어 서버에서 중계한다. 이미지 URL은 oginstagram 서명 링크 — 저장 시 uploadEventImage가 R2로 복사.
+const OGINSTAGRAM_ORIGIN = "https://oginstagram.com";
+const INSTAGRAM_SHORTCODE = /^[A-Za-z0-9_-]{1,24}$/;
+
+const decodeEntities = (s) =>
+  s
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, "\"")
+    .replace(/&#0?39;|&#x27;/g, "'")
+    .replace(/&nbsp;/g, " ")
+    .replace(/&amp;/g, "&");
+
+// Note.content(HTML) → 평문. 첫 문단 "<p><b>❤️ 1,226  💬 43</b></p>"(통계)은 제외
+const instagramContentToText = (html) =>
+  decodeEntities(
+    String(html || "")
+      .replace(/^<p><b>[^<]*<\/b><\/p>/, "")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/p>\s*<p>/gi, "\n\n")
+      .replace(/<[^>]+>/g, ""),
+  ).trim();
+
+exports.fetchInstagramPost = onRequest(
+  {
+    timeoutSeconds: 30,
+    region: "asia-northeast3",
+  },
+  async (req, res) => {
+    setAdminCors(res, req);
+    if (req.method === "OPTIONS") return res.status(204).send("");
+    if (req.method !== "POST") return res.status(405).send("Method Not Allowed");
+    const caller = await verifyAdminOrOwnerToken(req, res);
+    if (!caller) return;
+
+    const { shortcode } = req.body || {};
+    if (typeof shortcode !== "string" || !INSTAGRAM_SHORTCODE.test(shortcode)) {
+      return res.status(400).send("Invalid shortcode");
+    }
+
+    try {
+      const upstream = await fetch(`${OGINSTAGRAM_ORIGIN}/p/${shortcode}/`, {
+        headers: { Accept: "application/activity+json" },
+        signal: AbortSignal.timeout(20000),
+      });
+      if (upstream.status === 404) return res.status(404).send("Post not found");
+      if (!upstream.ok) return res.status(502).send(`Upstream error (${upstream.status})`);
+
+      const note = await upstream.json();
+      if (note?.type !== "Note") return res.status(502).send("Unexpected upstream response");
+
+      const images = (Array.isArray(note.attachment) ? note.attachment : [])
+        .filter((a) => typeof a?.url === "string" && a.url.startsWith(`${OGINSTAGRAM_ORIGIN}/`) && /^image\//.test(a.mediaType || ""))
+        .map((a) => a.url);
+
+      return res.status(200).json({
+        text: instagramContentToText(note.content),
+        imgUrl: images[0] || null,
+        username: typeof note.attributedTo === "string" ? note.attributedTo.split("/").pop() : null,
+        published: typeof note.published === "string" ? note.published : null,
+      });
+    } catch (error) {
+      if (error?.name === "TimeoutError") return res.status(504).send("Upstream timeout");
+      console.error("❌ Error fetching Instagram post:", error);
+      return res.status(500).send("Internal Server Error");
+    }
+  },
+);
