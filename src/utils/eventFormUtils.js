@@ -79,8 +79,7 @@ export const needsImageCopy = (url, originalUrl, isNew) =>
 
 /** Parses fxtwitter API response into partial event form fields. */
 export const parseTweetData = (tweet) => {
-    const text = tweet.text || "";
-    const result = {};
+    const result = parsePostText(tweet.text || "");
 
     // img_url: photo 우선, 없으면 video thumbnail
     const photo = tweet.media?.photos?.[0];
@@ -91,6 +90,24 @@ export const parseTweetData = (tweet) => {
     } else if (video?.thumbnail_url) {
         result.img_url = video.thumbnail_url;
     }
+    return result;
+};
+
+/** X·인스타 URL → 가져오기 대상. 인스타는 /p/·/reel/(앞에 사용자명 경로가 붙어도 됨) */
+export const parseSnsPostUrl = (url) => {
+    const x = url.match(/(?:twitter\.com|x\.com)\/@?(\w+)\/status\/(\d+)/);
+    if (x) return { type: "x", user: x[1], id: x[2], url: `https://x.com/${x[1]}/status/${x[2]}` };
+    const ig = url.match(/instagram\.com\/(?:[\w.]+\/)?(p|reels?)\/([A-Za-z0-9_-]{1,24})/);
+    if (ig) {
+        const kind = ig[1] === "p" ? "p" : "reel";
+        return { type: "instagram", id: ig[2], url: `https://www.instagram.com/${kind}/${ig[2]}/` };
+    }
+    return null;
+};
+
+/** 게시물 본문(트윗·인스타 캡션)에서 이벤트명·날짜·시간·장소 추출 */
+export const parsePostText = (text) => {
+    const result = {};
 
     // schedule: YYYY.MM.DD / YYYY/MM/DD / YYYY-MM-DD / YYYY년 MM월 DD일
     let m = text.match(/(\d{4})[./-](\d{1,2})[./-](\d{1,2})/)
