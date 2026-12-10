@@ -8,7 +8,8 @@ export default defineConfig({
     plugins: [react(), tailwindcss()],
     server: {
         host: true,
-        allowedHosts: true,
+        // 모바일 테스트용 cloudflared 터널만 허용 (true는 DNS rebinding 보호를 꺼버림)
+        allowedHosts: [".trycloudflare.com"],
     },
     build: {
         rollupOptions: {
