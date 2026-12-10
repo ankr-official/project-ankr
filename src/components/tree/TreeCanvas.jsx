@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { toThumbUrl } from "../../utils/imageUtils";
 import { TREE_THEMES, DEFAULT_TREE_THEME } from "./treeThemes";
 
@@ -151,15 +151,48 @@ const randomizeOrnaments = () =>
     return [bx, by];
   });
 
-function OrnamentImage({ event }) {
-  const [src, setSrc] = useState(toThumbUrl(event.img_url));
+/** 썸네일 → 실패 시 원본. 미리 로드해 보고 결정 (background-image는 onError가 없음) */
+function usePosterSrc(imgUrl) {
+  const [src, setSrc] = useState(() => (imgUrl ? toThumbUrl(imgUrl) : null));
+  useEffect(() => {
+    if (!imgUrl || src === imgUrl) return;
+    const probe = new Image();
+    probe.onerror = () => setSrc(imgUrl);
+    probe.src = src;
+    return () => { probe.onerror = null; };
+  }, [imgUrl, src]);
+  return src;
+}
+
+/**
+ * 오너먼트 칸. 포스터는 <img>가 아니라 칸 자체의 background(cover)로 그림 —
+ * 일부 안드로이드에서 PNG 저장 시 칸 안 <img> 크기가 작게 잡혀 아래·오른쪽에 검은 바탕이 드러났음
+ */
+function OrnamentSlot({ x, y, month, event, onClick }) {
+  const posterSrc = usePosterSrc(event?.img_url);
+  const base = event ? "#111827" : `linear-gradient(${GOLD}33, ${GOLD}33), #111827`;
   return (
-    <img
-      src={src}
-      alt=""
-      onError={() => src !== event.img_url && setSrc(event.img_url)}
-      className="absolute inset-0 w-full h-full max-w-none object-cover"
-    />
+    <button
+      type="button"
+      onClick={onClick}
+      title={event ? `${month}월 · ${event.event_name}` : `${month}월 행사 고르기`}
+      className="absolute rounded-xl overflow-hidden flex items-center justify-center transition-transform active:scale-105 mouse:hover:scale-105"
+      style={{
+        left: x - ORNAMENT_W / 2,
+        top: y - ORNAMENT_H / 2,
+        width: ORNAMENT_W,
+        height: ORNAMENT_H,
+        border: `3px solid ${GOLD}`,
+        // 빈 슬롯도 불투명: 어두운 바탕 위에 금색을 20% 겹침 (뒤 가지·전구가 비치지 않게)
+        background: posterSrc ? `center / cover no-repeat url(${JSON.stringify(posterSrc)}), #111827` : base,
+      }}
+    >
+      {!posterSrc && (
+        <span className="text-lg font-bold" style={{ color: event ? "#fff" : GOLD }}>
+          {month}
+        </span>
+      )}
+    </button>
   );
 }
 
@@ -253,29 +286,14 @@ export function TreeCanvas({ year, picks, eventsById, onSlotClick, themeKey = DE
                 className="absolute z-10 rounded-sm bg-[#F8AC30] border-b-2 border-[#c47f12] pointer-events-none"
                 style={{ left: x - CAP_WIDTH / 2, top: y - ORNAMENT_H / 2 - CAP_OFFSET, width: CAP_WIDTH, height: CAP_HEIGHT }}
               />
-              <button
-                type="button"
+              <OrnamentSlot
+                key={event?.id ?? "empty"}
+                x={x}
+                y={y}
+                month={month}
+                event={event}
                 onClick={() => onSlotClick(month)}
-                title={event ? `${month}월 · ${event.event_name}` : `${month}월 행사 고르기`}
-                className="absolute rounded-xl overflow-hidden flex items-center justify-center transition-transform active:scale-105 mouse:hover:scale-105"
-                style={{
-                  left: x - ORNAMENT_W / 2,
-                  top: y - ORNAMENT_H / 2,
-                  width: ORNAMENT_W,
-                  height: ORNAMENT_H,
-                  border: `3px solid ${GOLD}`,
-                  // 빈 슬롯도 불투명: 어두운 바탕 위에 월 색을 20% 겹침 (뒤 가지·전구가 비치지 않게)
-                  background: event ? "#111827" : `linear-gradient(${GOLD}33, ${GOLD}33), #111827`,
-                }}
-              >
-                {event?.img_url ? (
-                  <OrnamentImage key={event.id} event={event} />
-                ) : (
-                  <span className="text-lg font-bold" style={{ color: event ? "#fff" : GOLD }}>
-                    {month}
-                  </span>
-                )}
-              </button>
+              />
               </div>
             );
           })}
