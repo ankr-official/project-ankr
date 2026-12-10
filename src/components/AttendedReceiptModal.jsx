@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { toKSTDate } from "../utils/dateUtils";
-import * as htmlToImage from "html-to-image";
 import { XMarkIcon, ArrowDownTrayIcon } from "@heroicons/react/24/outline";
 import { YearEndReceiptView } from "./receipt/YearEndReceiptView";
 import { useScrollLock } from "../hooks/useScrollLock";
 import { useBackdropClose } from "../hooks/useBackdropClose";
+import { exportNodeToPng, downloadDataUrl } from "../utils/exportImage";
 
 export function AttendedReceiptModal({
   events,
@@ -30,8 +30,6 @@ export function AttendedReceiptModal({
   const handleDownload = async () => {
     const node = document.getElementById("year-end-receipt-target");
     if (!node) return;
-    const originalTransform = node.style.transform;
-    const originalTransformOrigin = node.style.transformOrigin;
     const hiddenRows = node.querySelectorAll('[data-receipt-hidden="true"]');
     const hiddenCount = node.querySelector("[data-receipt-hidden-count]");
     const select = node.querySelector("select");
@@ -41,8 +39,6 @@ export function AttendedReceiptModal({
     setIsExporting(true);
     await new Promise((r) => setTimeout(r, 600));
     try {
-      node.style.transform = "scale(1)";
-      node.style.transformOrigin = "top left";
       hiddenRows.forEach((el) => (el.style.display = "none"));
       if (hiddenCount) hiddenCount.style.display = "none";
       if (select) {
@@ -59,24 +55,14 @@ export function AttendedReceiptModal({
         input.parentNode.insertBefore(inputPlaceholder, input);
         input.style.display = "none";
       }
-      const dataUrl = await htmlToImage.toPng(node, {
-        cacheBust: true,
-        quality: 1,
-        pixelRatio: 2,
-        width: 600,
-      });
-      const link = document.createElement("a");
+      const dataUrl = await exportNodeToPng(node, { width: 600 });
       const suffix =
         quarter === "all" ? resolvedYear : `${resolvedYear}-${quarter}`;
-      link.download = `ankr-receipt-${suffix}.png`;
-      link.href = dataUrl;
-      link.click();
+      downloadDataUrl(dataUrl, `ankr-receipt-${suffix}.png`);
     } catch (error) {
       // eslint-disable-next-line no-console
       console.error("Failed to export receipt as PNG:", error);
     } finally {
-      node.style.transform = originalTransform;
-      node.style.transformOrigin = originalTransformOrigin;
       hiddenRows.forEach((el) => (el.style.display = ""));
       if (hiddenCount) hiddenCount.style.display = "";
       if (select) select.style.display = "";
