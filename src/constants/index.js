@@ -22,7 +22,12 @@ export const RESERVED_NICKNAMES = [
   "아니쿠라",
 ];
 
+// 연말 트리 이벤트 대상 연도 (/tree)
+export const TREE_YEAR = 2026;
+
 export const RESERVED_SLUGS = [
+  // 고정 페이지 경로
+  "tree2026",
   // 역할/브랜드
   "admin",
   "owner",

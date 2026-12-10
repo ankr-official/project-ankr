@@ -161,6 +161,7 @@ function eventPage(template, id, event) {
 const STATIC_PAGES = [
   { path: "privacy", title: "개인정보 처리방침 | ANKR.KR", description: "ANKR.KR 개인정보 처리방침" },
   { path: "terms", title: "이용약관 | ANKR.KR", description: "ANKR.KR 이용약관" },
+  { path: "tree2026", title: "2026 ANKR.KR 트리", description: "2026년 각 달의 행사를 하나씩 골라 나만의 크리스마스 트리를 꾸며보세요." },
 ];
 
 function buildSitemap(urls) {

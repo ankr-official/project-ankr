@@ -14,6 +14,7 @@ const Activity = lazy(() => import("./pages/Activity"));
 const ActivityGuest = lazy(() => import("./pages/ActivityGuest"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const TermsOfService = lazy(() => import("./pages/TermsOfService"));
+const YearEndTree = lazy(() => import("./pages/YearEndTree"));
 
 function AppContent() {
   const { theme } = useThemeContext();
@@ -48,6 +49,7 @@ function AppContent() {
               <Route path="/admin" element={<Admin />} />
               <Route path="/privacy" element={<PrivacyPolicy />} />
               <Route path="/terms" element={<TermsOfService />} />
+              <Route path="/tree2026" element={<YearEndTree />} />
               <Route path="/event/:id" element={<Home />} />
               <Route path="/liked" element={<Navigate to="/activity" replace />} />
               <Route path="/activity" element={<Activity />} />

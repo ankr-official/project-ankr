@@ -211,3 +211,13 @@ export const buildSubmitData = form => {
     if (!data.etc) data.etc = null;
     return data;
 };
+
+/** 행사명·장소 키워드 매칭 (다녀온 행사 추가, 연말 트리 공용) */
+export const matchesKeyword = (event, keyword) => {
+    const q = keyword.trim().toLowerCase();
+    if (!q) return true;
+    return (
+        event.event_name?.toLowerCase().includes(q) ||
+        event.location?.toLowerCase().includes(q)
+    );
+};

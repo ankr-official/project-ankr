@@ -14,6 +14,7 @@ import { ViewModeToggle } from "../components/ui/ViewModeToggle";
 import { Header } from "../components/ui/Header";
 import { ActionButtons } from "../components/ui/ActionButtons";
 import { YearEndReceiptBanner } from "../components/YearEndReceiptBanner";
+import { YearEndTreeBanner } from "../components/YearEndTreeBanner";
 import { AprilFoolsBanner } from "../components/AprilFoolsBanner";
 
 const Modal = lazy(() => import("../components/Modal").then((m) => ({ default: m.Modal })));
@@ -198,6 +199,9 @@ function Home() {
 
         {/* Year-End Receipt Entry Banner (non-sticky, part of normal content) */}
         {/* <YearEndReceiptBanner /> */}
+
+        {/* Year-End Tree Banner (KST 12/1 ~ 1/15) */}
+        <YearEndTreeBanner />
 
         {/* April Fools Banner */}
         <AprilFoolsBanner />
