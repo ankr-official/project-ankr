@@ -64,3 +64,27 @@ jobs:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: ./dist
           force_orphan: true # gh-pages 브랜치를 깨끗하게 유지
+
+      # 배포 후 실제 서빙 확인: GitHub Pages CDN이 gzip 응답을 0바이트로 내보내 사이트가 빈 화면이 된 적 있음 (2026-12-14)
+      # 브라우저처럼 gzip으로 받아 빌드 결과물과 내용이 같은지 비교. Pages 반영 대기 포함 최대 약 10분 재시도 후 실패 처리
+      # 실패하면 Actions에서 이 워크플로를 다시 실행(재배포)하면 CDN 캐시가 갱신됨
+      - name: Verify deployed assets
+        run: |
+          sleep 60
+          for attempt in $(seq 1 10); do
+            bad=""
+            for f in dist/assets/*.js dist/assets/*.css; do
+              path="${f#dist}"
+              expected=$(md5sum < "$f" | cut -d' ' -f1)
+              actual=$(curl -s --compressed -H "Accept-Encoding: gzip" "https://ankr.kr$path" | md5sum | cut -d' ' -f1)
+              [ "$expected" = "$actual" ] || bad="$bad $path"
+            done
+            if [ -z "$bad" ]; then
+              echo "All $(ls dist/assets/*.js dist/assets/*.css | wc -l) assets served correctly (attempt $attempt)"
+              exit 0
+            fi
+            echo "Attempt $attempt: mismatched/empty:$bad"
+            sleep 60
+          done
+          echo "::error::Deployed assets are empty or stale after retries:$bad — re-run this workflow to redeploy"
+          exit 1
