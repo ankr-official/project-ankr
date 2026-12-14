@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import { ref, get, onChildAdded, onChildChanged, onChildRemoved } from "firebase/database";
+import { ref, get, onValue } from "firebase/database";
 import { database } from "../config/firebase";
 
 const CURRENT_YEAR = new Date(new Date().getTime() + 9 * 60 * 60 * 1000).getUTCFullYear();
@@ -30,59 +30,28 @@ export const useYearEventData = () => {
       .catch(() => setMetaLoaded(true));
   }, []);
 
-  // 현재 연도: get()으로 초기 로드 후 child 리스너로 delta 구독
+  // 현재 연도: onValue 리스너 하나로 초기 로드 + 실시간 반영
+  // (get() 후 child 리스너를 붙이면 SDK가 빈 해시로 listen해 같은 데이터를 한 번 더 전부 받음 — 다운로드 2배)
+  // 이후 변경은 서버가 바뀐 경로만 보내고, SDK가 캐시에 합친 전체 스냅샷으로 콜백
   useEffect(() => {
     const yearRef = ref(database, `data_v3/${CURRENT_YEAR}`);
-    const unsubs = [];
-    let cancelled = false;
-
-    get(yearRef)
-      .then((snapshot) => {
-        if (cancelled) return;
+    const unsubscribe = onValue(
+      yearRef,
+      (snapshot) => {
         const fetched = [];
         snapshot.forEach((child) => {
           fetched.push({ id: child.key, ...child.val() });
         });
         setYearData((prev) => ({ ...prev, [CURRENT_YEAR]: fetched }));
-        loadedYearsRef.current.add(CURRENT_YEAR);
-        setLoadedYears((prev) => new Set([...prev, CURRENT_YEAR]));
+        if (!loadedYearsRef.current.has(CURRENT_YEAR)) {
+          loadedYearsRef.current.add(CURRENT_YEAR);
+          setLoadedYears((prev) => new Set([...prev, CURRENT_YEAR]));
+        }
         setLoading(false);
-
-        // get() 완료 후 구독 — 이후 추가/수정/삭제된 이벤트만 delta로 수신
-        unsubs.push(
-          onChildAdded(yearRef, (snap) => {
-            const event = { id: snap.key, ...snap.val() };
-            setYearData((prev) => {
-              const list = prev[CURRENT_YEAR] || [];
-              if (list.some((e) => e.id === event.id)) return prev;
-              return { ...prev, [CURRENT_YEAR]: [...list, event] };
-            });
-          }),
-          onChildChanged(yearRef, (snap) => {
-            const event = { id: snap.key, ...snap.val() };
-            setYearData((prev) => ({
-              ...prev,
-              [CURRENT_YEAR]: (prev[CURRENT_YEAR] || []).map((e) =>
-                e.id === event.id ? event : e,
-              ),
-            }));
-          }),
-          onChildRemoved(yearRef, (snap) => {
-            setYearData((prev) => ({
-              ...prev,
-              [CURRENT_YEAR]: (prev[CURRENT_YEAR] || []).filter(
-                (e) => e.id !== snap.key,
-              ),
-            }));
-          }),
-        );
-      })
-      .catch(() => { if (!cancelled) setLoading(false); });
-
-    return () => {
-      cancelled = true;
-      unsubs.forEach((u) => u());
-    };
+      },
+      () => setLoading(false),
+    );
+    return unsubscribe;
   }, []);
 
   const loadYear = async (year) => {
