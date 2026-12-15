@@ -1057,6 +1057,18 @@ const instagramContentToText = (html) =>
       .replace(/<[^>]+>/g, ""),
   ).trim();
 
+// 릴스(영상)는 첨부가 영상뿐이라 이미지가 없음 → oginstagram 임베드 페이지의 og:image(영상 썸네일)를 사용
+const fetchInstagramThumbnail = async (shortcode) => {
+  const r = await fetch(`${OGINSTAGRAM_ORIGIN}/p/${shortcode}/`, {
+    headers: { Accept: "text/html" },
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!r.ok) return null;
+  const m = (await r.text()).match(/<meta property="og:image" content="([^"]+)"/);
+  const url = m ? decodeEntities(m[1]) : null;
+  return url && url.startsWith(`${OGINSTAGRAM_ORIGIN}/`) ? url : null;
+};
+
 exports.fetchInstagramPost = onRequest(
   {
     timeoutSeconds: 30,
@@ -1093,10 +1105,12 @@ exports.fetchInstagramPost = onRequest(
         .filter((a) => typeof a?.url === "string" && a.url.startsWith(`${OGINSTAGRAM_ORIGIN}/`) && /^image\//.test(a.mediaType || ""))
         .map((a) => a.url);
 
+      const imgUrl = images[0] || (await fetchInstagramThumbnail(shortcode).catch(() => null));
+
       return res.status(200).json({
         shortcode,
         text: instagramContentToText(note.content),
-        imgUrl: images[0] || null,
+        imgUrl,
         username: typeof note.attributedTo === "string" ? note.attributedTo.split("/").pop() : null,
         published: typeof note.published === "string" ? note.published : null,
       });
