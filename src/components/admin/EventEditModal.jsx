@@ -12,18 +12,18 @@ import { toThumbUrl } from "../../utils/imageUtils";
 const UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
-/** X(fxtwitter) / 인스타(fetchInstagramPost 함수) 게시물 → { text, parsed } */
+/** X(fxtwitter) / 인스타(fetchInstagramPost 함수) 게시물 → { text, parsed, url(정규화된 게시물 URL) } */
 async function fetchSnsPost(target) {
     if (target.type === "x") {
         const res = await fetch(`https://api.fxtwitter.com/${target.user}/status/${target.id}`);
         const data = await res.json();
         if (data.code !== 200 || !data.tweet) throw new Error("tweet not found");
-        return { text: data.tweet.text || "", parsed: parseTweetData(data.tweet) };
+        return { text: data.tweet.text || "", parsed: parseTweetData(data.tweet), url: target.url };
     }
-    const post = await fetchInstagramPost(target.id);
+    const post = await fetchInstagramPost(target.shareId ? { shareId: target.shareId } : { shortcode: target.id });
     const parsed = parsePostText(post.text || "");
     if (post.imgUrl) parsed.img_url = post.imgUrl;
-    return { text: post.text || "", parsed };
+    return { text: post.text || "", parsed, url: target.url || `https://www.instagram.com/p/${post.shortcode}/` };
 }
 
 function FieldError({ message }) {
@@ -132,10 +132,11 @@ export default function EventEditModal({
         if (!target) { setFetchError("X 또는 인스타그램 게시물 URL을 입력해주세요."); return; }
         setIsFetching(true);
         try {
-            const { text: rawText, parsed } = await fetchSnsPost(target);
-            set("event_url", target.url);
+            const { text: rawText, parsed, url } = await fetchSnsPost(target);
+            set("event_url", url);
             setImgUrl(parsed.img_url || "");
-            setImageFile(null);
+            // 나중에 들어온 이미지가 우선: 가져온 이미지가 있으면 선택한 파일 대신 사용
+            if (parsed.img_url) setImageFile(null);
             if (!imageLinkOnly) {
                 const todayKST = new Date(new Date().getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
                 set("event_name", parsed.event_name || "");
@@ -383,7 +384,7 @@ export default function EventEditModal({
                                 className="hidden"
                             />
                         </div>
-                        {imageFile ? (
+                        {imageFile && (
                             <div className="flex items-center gap-3 p-2 rounded-lg bg-gray-50 dark:bg-gray-800/50 border border-gray-200/70 dark:border-gray-700/70">
                                 {previewUrl && (
                                     <img src={previewUrl} alt="" className="w-12 h-12 rounded-md object-cover shrink-0 bg-gray-200 dark:bg-gray-700" />
@@ -406,9 +407,10 @@ export default function EventEditModal({
                                     </svg>
                                 </button>
                             </div>
-                        ) : (
-                            <div className="flex items-center gap-2">
-                                {isValidUrl(imgUrl) && (
+                        )}
+                        {/* 파일을 고른 뒤에도 URL 입력 가능 — 입력하면 파일 대신 URL 사용 (나중에 넣은 쪽 우선) */}
+                        <div className="flex items-center gap-2">
+                                {!imageFile && isValidUrl(imgUrl) && (
                                     <img
                                         src={toThumbUrl(imgUrl)}
                                         onError={e => { if (e.currentTarget.src !== imgUrl) e.currentTarget.src = imgUrl; }}
@@ -421,13 +423,13 @@ export default function EventEditModal({
                                 <div className="relative">
                                     <input
                                         type="text"
-                                        value={imgUrl}
-                                        onChange={e => { setImgUrl(e.target.value); revalidate(form, e.target.value); }}
-                                        placeholder="https://..."
+                                        value={imageFile ? "" : imgUrl}
+                                        onChange={e => { setImageFile(null); setImgUrl(e.target.value); revalidate(form, e.target.value, null); }}
+                                        placeholder={imageFile ? "URL을 입력하면 파일 대신 사용됩니다" : "https://..."}
                                         disabled={isAutoFetchingImage}
                                         className={`${inputClass} pr-9${errors.img_url ? " border-red-400 dark:border-red-500" : ""}`}
                                     />
-                                    {isValidUrl(imgUrl) && (
+                                    {!imageFile && isValidUrl(imgUrl) && (
                                         <a
                                             href={imgUrl}
                                             target="_blank"
@@ -443,7 +445,6 @@ export default function EventEditModal({
                                 </div>
                                 </div>
                             </div>
-                        )}
                         {!imageFile && needsImageCopy(imgUrl, event?.img_url, isNew) && (
                             <p className="text-xs text-left text-gray-500 dark:text-gray-400 pl-2">
                                 저장 시 R2에 자동 저장됩니다
