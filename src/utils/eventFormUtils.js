@@ -93,7 +93,7 @@ export const parseTweetData = (tweet) => {
     return result;
 };
 
-/** X·인스타 URL → 가져오기 대상. 인스타는 /p/·/reel/(앞에 사용자명 경로가 붙어도 됨) */
+/** X·인스타 URL → 가져오기 대상. 인스타는 /p/·/reel/(앞에 사용자명 경로가 붙어도 됨), 공유 링크 /share/{id}는 서버에서 해석 */
 export const parseSnsPostUrl = (url) => {
     const x = url.match(/(?:twitter\.com|x\.com)\/@?(\w+)\/status\/(\d+)/);
     if (x) return { type: "x", user: x[1], id: x[2], url: `https://x.com/${x[1]}/status/${x[2]}` };
@@ -102,6 +102,8 @@ export const parseSnsPostUrl = (url) => {
         const kind = ig[1] === "p" ? "p" : "reel";
         return { type: "instagram", id: ig[2], url: `https://www.instagram.com/${kind}/${ig[2]}/` };
     }
+    const share = url.match(/instagram\.com\/share\/(?:(?:p|reels?)\/)?([A-Za-z0-9_-]{1,24})/);
+    if (share) return { type: "instagram", shareId: share[1] };
     return null;
 };
 

@@ -62,5 +62,6 @@ export const deleteSelf = async () => {
   return res.json();
 };
 
-/** 인스타그램 게시물 캡션·이미지 (oginstagram 중계) → { text, imgUrl, username, published } */
-export const fetchInstagramPost = (shortcode) => ownerCall("fetchInstagramPost", { shortcode });
+/** 인스타그램 게시물 캡션·이미지 (oginstagram 중계) → { shortcode, text, imgUrl, username, published }
+ *  target: { shortcode } 또는 공유 링크 { shareId } */
+export const fetchInstagramPost = (target) => ownerCall("fetchInstagramPost", target);

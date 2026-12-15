@@ -1028,6 +1028,16 @@ exports.uploadEventImage = onRequest(
 const OGINSTAGRAM_ORIGIN = "https://oginstagram.com";
 const INSTAGRAM_SHORTCODE = /^[A-Za-z0-9_-]{1,24}$/;
 
+// 공유 링크 instagram.com/share/{id} → 302 Location의 /p|reel/{shortcode}/ (브라우저 UA가 아니면 리다이렉트로 응답)
+const resolveInstagramShare = async (shareId) => {
+  const r = await fetch(`https://www.instagram.com/share/${shareId}/`, {
+    redirect: "manual",
+    signal: AbortSignal.timeout(10000),
+  });
+  const m = (r.headers.get("location") || "").match(/instagram\.com\/(?:[\w.]+\/)?(?:p|reels?|tv)\/([A-Za-z0-9_-]{1,24})/);
+  return m ? m[1] : null;
+};
+
 const decodeEntities = (s) =>
   s
     .replace(/&lt;/g, "<")
@@ -1059,12 +1069,16 @@ exports.fetchInstagramPost = onRequest(
     const caller = await verifyAdminOrOwnerToken(req, res);
     if (!caller) return;
 
-    const { shortcode } = req.body || {};
-    if (typeof shortcode !== "string" || !INSTAGRAM_SHORTCODE.test(shortcode)) {
+    const { shortcode: rawShortcode, shareId } = req.body || {};
+    const isShare = typeof shareId === "string" && INSTAGRAM_SHORTCODE.test(shareId);
+    if (!isShare && (typeof rawShortcode !== "string" || !INSTAGRAM_SHORTCODE.test(rawShortcode))) {
       return res.status(400).send("Invalid shortcode");
     }
 
     try {
+      const shortcode = isShare ? await resolveInstagramShare(shareId) : rawShortcode;
+      if (!shortcode) return res.status(404).send("Post not found");
+
       const upstream = await fetch(`${OGINSTAGRAM_ORIGIN}/p/${shortcode}/`, {
         headers: { Accept: "application/activity+json" },
         signal: AbortSignal.timeout(20000),
@@ -1080,6 +1094,7 @@ exports.fetchInstagramPost = onRequest(
         .map((a) => a.url);
 
       return res.status(200).json({
+        shortcode,
         text: instagramContentToText(note.content),
         imgUrl: images[0] || null,
         username: typeof note.attributedTo === "string" ? note.attributedTo.split("/").pop() : null,

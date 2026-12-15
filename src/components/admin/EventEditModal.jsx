@@ -12,18 +12,18 @@ import { toThumbUrl } from "../../utils/imageUtils";
 const UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
-/** X(fxtwitter) / 인스타(fetchInstagramPost 함수) 게시물 → { text, parsed } */
+/** X(fxtwitter) / 인스타(fetchInstagramPost 함수) 게시물 → { text, parsed, url(정규화된 게시물 URL) } */
 async function fetchSnsPost(target) {
     if (target.type === "x") {
         const res = await fetch(`https://api.fxtwitter.com/${target.user}/status/${target.id}`);
         const data = await res.json();
         if (data.code !== 200 || !data.tweet) throw new Error("tweet not found");
-        return { text: data.tweet.text || "", parsed: parseTweetData(data.tweet) };
+        return { text: data.tweet.text || "", parsed: parseTweetData(data.tweet), url: target.url };
     }
-    const post = await fetchInstagramPost(target.id);
+    const post = await fetchInstagramPost(target.shareId ? { shareId: target.shareId } : { shortcode: target.id });
     const parsed = parsePostText(post.text || "");
     if (post.imgUrl) parsed.img_url = post.imgUrl;
-    return { text: post.text || "", parsed };
+    return { text: post.text || "", parsed, url: target.url || `https://www.instagram.com/p/${post.shortcode}/` };
 }
 
 function FieldError({ message }) {
@@ -132,8 +132,8 @@ export default function EventEditModal({
         if (!target) { setFetchError("X 또는 인스타그램 게시물 URL을 입력해주세요."); return; }
         setIsFetching(true);
         try {
-            const { text: rawText, parsed } = await fetchSnsPost(target);
-            set("event_url", target.url);
+            const { text: rawText, parsed, url } = await fetchSnsPost(target);
+            set("event_url", url);
             setImgUrl(parsed.img_url || "");
             setImageFile(null);
             if (!imageLinkOnly) {
