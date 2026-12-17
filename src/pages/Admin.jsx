@@ -139,10 +139,9 @@ export default function Admin() {
     try {
       const year = toKSTDate(event.schedule).getUTCFullYear();
       const newConfirm = !event.confirm;
-      await update(ref(database, `data_v3/${year}/${event.id}`), {
-        confirm: newConfirm,
-      });
-      updateLocalEvent(year, event.id, { confirm: newConfirm });
+      const patch = { confirm: newConfirm, updated_at: new Date().toISOString() };
+      await update(ref(database, `data_v3/${year}/${event.id}`), patch);
+      updateLocalEvent(year, event.id, patch);
     } catch {
       toast.error("변경 중 오류가 발생했습니다.");
     }
@@ -188,6 +187,7 @@ export default function Admin() {
 
   const handleSave = async (eventData, imageFile = null) => {
     const { id, ...data } = eventData;
+    data.updated_at = new Date().toISOString(); // sitemap lastmod용 실제 수정 시각
     setIsSaving(true);
     try {
       if (id) {
