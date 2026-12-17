@@ -8,6 +8,14 @@
         <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <meta name="theme-color" content="#242424" />
+        <!-- 첫 페인트 전에 테마 적용 (useTheme과 같은 규칙: 저장값 → 시스템 설정). JS 로드 전 라이트 화면 깜빡임·정적 본문 색 맞춤 -->
+        <script>
+            try {
+                var t = localStorage.getItem("ankr_theme");
+                if (t !== "light" && t !== "dark") t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+                if (t === "dark") document.documentElement.classList.add("dark");
+            } catch (e) {}
+        </script>
         <link rel="canonical" href="https://ankr.kr" />
         <link rel="preconnect" href="https://pbs.twimg.com" />
         <link rel="preconnect" href="https://ankr-db-default-rtdb.asia-southeast1.firebasedatabase.app" />
