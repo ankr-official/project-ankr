@@ -16,6 +16,9 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const DIST = resolve(process.argv[2] || resolve(__dirname, "../dist"));
 const BASE_URL = "https://ankr.kr";
 const DEFAULT_OG_IMAGE = `${BASE_URL}/og-image.png`;
+// 이벤트 페이지 템플릿(본문 구조)을 마지막으로 바꾼 날짜 — 모든 이벤트 페이지의 실제 수정일 하한.
+// 본문·링크 구조를 크게 바꾸면 이 값도 그 배포일로 갱신할 것 (임의 날짜 금지: 틀린 lastmod는 구글이 사이트 전체에서 무시)
+const EVENT_TEMPLATE_UPDATED = "2026-12-17";
 
 // 환경변수 우선, 없으면 .env 파일에서 읽기
 let dbUrl = process.env.VITE_FIREBASE_DATABASE_URL;
@@ -52,6 +55,22 @@ const toArray = (val) => {
 
 // schedule은 UTC 자정 ISO라 앞 10자리가 KST 날짜
 const scheduleDate = (schedule) => (typeof schedule === "string" ? schedule.slice(0, 10) : "");
+
+const WEEKDAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+// "YYYY-MM-DD" → "2024년 8월 17일 (토)" (schedule 날짜 문자열 기준이라 타임존 무관)
+const formatDateKo = (date) => {
+  const [y, m, d] = date.split("-").map(Number);
+  if (!y || !m || !d) return date;
+  return `${y}년 ${m}월 ${d}일 (${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]})`;
+};
+
+// UTC ISO → KST "HH:mm"
+const toKSTTime = (iso) => {
+  const d = new Date(iso);
+  if (!iso || isNaN(d)) return null;
+  return new Date(d.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(11, 16);
+};
 
 // UTC ISO → "YYYY-MM-DDTHH:mm:ss+09:00"
 const toKSTIso = (iso) => {
@@ -102,11 +121,13 @@ function renderPage(template, { title, description, url, image, jsonLd, rootHtml
   }
 
   if (rootHtml) {
-    // JS를 실행하지 않는 크롤러용 본문. 시각적으로만 숨김 — React 마운트 시 교체됨
+    // 크롤러용 본문. 숨기지 않고 실제로 보이는 텍스트로 둔다 (숨긴 텍스트·배경색과 같은 글자색은 스팸 정책 위반)
+    // React가 마운트하면서 #root 내용을 통째로 교체하므로 사용자에겐 JS 로드 전 잠깐만 보임
+    // 색은 index.css의 :root / :root.dark(index.html 인라인 스크립트가 첫 페인트 전 적용)를 상속해 앱 테마와 맞춤
     html = replaceOnce(
       html,
       /<div id="root"><\/div>/,
-      `<div id="root"><div style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">${rootHtml}</div></div>`,
+      `<div id="root"><main style="max-width:640px;margin:0 auto;padding:24px 16px;line-height:1.7">${rootHtml}</main></div>`,
       "#root",
     );
   }
@@ -114,7 +135,10 @@ function renderPage(template, { title, description, url, image, jsonLd, rootHtml
   return html;
 }
 
-function eventPage(template, id, event) {
+const eventLink = (e) =>
+  e ? `<a href="/event/${e.id}">${escapeHtml(e.event_name || "이벤트")}</a> (${scheduleDate(e.schedule)})` : "";
+
+function eventPage(template, id, event, prev, next) {
   const name = event.event_name || "이벤트";
   const date = scheduleDate(event.schedule);
   const genres = toArray(event.genre).join(", ");
@@ -148,11 +172,30 @@ function eventPage(template, id, event) {
     organizer: { "@type": "Organization", name: "ANKR.KR", url: BASE_URL },
   };
 
+  const times = [
+    ["입장", toKSTTime(event.time_entrance)],
+    ["시작", toKSTTime(event.time_start)],
+    ["종료", toKSTTime(event.time_end)],
+  ]
+    .filter(([, t]) => t)
+    .map(([label, t]) => `${label} ${t}`)
+    .join(" · ");
+  const rows = [
+    ["날짜", date && formatDateKo(date)],
+    ["시간", times],
+    ["장소", event.location],
+    ["장르", genres],
+  ].filter(([, v]) => v);
+
   const rootHtml = [
+    `<p><a href="/">ANKR.KR</a> · 한국 서브컬쳐 DJ 이벤트 캘린더</p>`,
     `<h1>${escapeHtml(name)}</h1>`,
-    `<p>${escapeHtml(description)}</p>`,
-    event.etc ? `<p>${escapeHtml(event.etc)}</p>` : "",
-    event.event_url ? `<a href="${escapeHtml(event.event_url)}" rel="nofollow noopener">이벤트 SNS 링크</a>` : "",
+    `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join("")}</dl>`,
+    event.etc ? `<p style="white-space:pre-line">${escapeHtml(event.etc)}</p>` : "",
+    event.event_url ? `<p><a href="${escapeHtml(event.event_url)}" rel="nofollow noopener">이벤트 SNS 게시물</a></p>` : "",
+    prev || next
+      ? `<nav><ul>${prev ? `<li>이전 이벤트: ${eventLink(prev)}</li>` : ""}${next ? `<li>다음 이벤트: ${eventLink(next)}</li>` : ""}</ul></nav>`
+      : "",
   ].join("");
 
   return renderPage(template, { title, description, url, image, jsonLd, rootHtml });
@@ -194,22 +237,30 @@ async function main() {
   const sitemapUrls = [{ loc: BASE_URL, changefreq: "daily", priority: "1.0" }];
   mkdirSync(resolve(DIST, "event"), { recursive: true });
 
-  let count = 0;
+  // 전체 연도의 confirm 이벤트를 일정순으로 모아 이전/다음 링크 연결 (과거 이벤트도 내부 링크로 발견되도록)
+  const all = [];
   for (const year of years) {
     const events = await fetchJson(`${dbUrl}/data_v3/${year}.json`);
     if (!events) continue;
     for (const [id, event] of Object.entries(events)) {
-      if (!event?.confirm || !/^row\d+$/.test(id)) continue;
-      writeFileSync(resolve(DIST, "event", `${id}.html`), eventPage(template, id, event), "utf-8");
-      sitemapUrls.push({
-        loc: `${BASE_URL}/event/${id}`,
-        lastmod: scheduleDate(event.schedule) || undefined,
-        changefreq: "monthly",
-        priority: "0.7",
-      });
-      count++;
+      if (event?.confirm && /^row\d+$/.test(id)) all.push({ id, ...event });
     }
   }
+  const sortKey = (e) => e.time_start || e.schedule || "";
+  all.sort((a, b) => sortKey(a).localeCompare(sortKey(b)) || a.id.localeCompare(b.id, undefined, { numeric: true }));
+
+  all.forEach((event, i) => {
+    const { id } = event;
+    writeFileSync(resolve(DIST, "event", `${id}.html`), eventPage(template, id, event, all[i - 1], all[i + 1]), "utf-8");
+    sitemapUrls.push({
+      loc: `${BASE_URL}/event/${id}`,
+      // 실제 수정일 = max(admin 저장 시각 updated_at, 템플릿 변경일). 행사 날짜를 넣으면 미래 날짜가 되어 신호가 무시됨
+      lastmod: [EVENT_TEMPLATE_UPDATED, toKSTIso(event.updated_at)?.slice(0, 10) ?? ""].sort().pop(),
+      changefreq: "monthly",
+      priority: "0.7",
+    });
+  });
+  const count = all.length;
 
   for (const page of STATIC_PAGES) {
     const url = `${BASE_URL}/${page.path}`;
