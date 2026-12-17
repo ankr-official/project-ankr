@@ -41,7 +41,7 @@ export default function AdminEditRequestsTab({ events, onCountChange }) {
           toast.error("요청 형식이 올바르지 않습니다.");
           return;
         }
-        await update(eventRef, data);
+        await update(eventRef, { ...data, updated_at: new Date().toISOString() });
         await remove(ref(database, `editRequests/${request.id}`));
         toast.success("요청이 승인되어 이벤트 정보가 업데이트되었습니다.");
       }
