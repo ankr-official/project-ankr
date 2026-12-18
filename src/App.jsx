@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route, Link, Navigate } from "react-ro
 import { ThemeProvider, useThemeContext } from "./contexts/ThemeContext";
 import { AuthProvider } from "./contexts/AuthContext";
 import { LoginDropdownProvider } from "./contexts/LoginDropdownContext";
+import { EventDataProvider } from "./contexts/EventDataContext";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import Home from "./pages/Home";
@@ -152,7 +153,9 @@ function App() {
     <ThemeProvider>
       <AuthProvider>
         <LoginDropdownProvider>
-          <AppContent />
+          <EventDataProvider>
+            <AppContent />
+          </EventDataProvider>
         </LoginDropdownProvider>
       </AuthProvider>
     </ThemeProvider>

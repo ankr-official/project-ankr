@@ -9,7 +9,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { database } from "../config/firebase";
 import { sortByDateTime, formatDate, toKSTDate, kstDateStr } from "../utils/dateUtils";
-import { useYearEventData } from "../hooks/useYearEventData";
+import { useYearEventData } from "../contexts/EventDataContext";
 import { EventCard } from "../components/events/EventCard";
 import { ImageWithSkeleton } from "../components/common/ImageWithSkeleton";
 import { toThumbUrl } from "../utils/imageUtils";

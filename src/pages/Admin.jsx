@@ -4,7 +4,7 @@ import { ref, remove, update, set, get } from "firebase/database";
 import { toast } from "react-toastify";
 import { database } from "../config/firebase";
 import { useAuth } from "../contexts/AuthContext";
-import { useYearEventData } from "../hooks/useYearEventData";
+import { useYearEventData } from "../contexts/EventDataContext";
 import { toArray, GENRES, needsImageCopy } from "../utils/eventFormUtils";
 import { toKSTDate, kstDateStr } from "../utils/dateUtils";
 import { uploadEventImage, uploadEventImageFromUrl } from "../utils/adminApi";
@@ -22,10 +22,10 @@ export default function Admin() {
   const { role, user, signOut, loading: authLoading } = useAuth();
   const { allData: events, knownYears, loadYear, loading: dataLoading, updateLocalEvent, addLocalEvent, removeLocalEvent } = useYearEventData();
 
-  // Admin은 모든 연도 데이터 필요
+  // Admin은 모든 연도 데이터 필요. 과거 연도는 공유 캐시가 있어도 진입 시 새로 받음 (다른 관리자의 수정 반영)
   useEffect(() => {
     const currentYear = toKSTDate(new Date()).getUTCFullYear();
-    knownYears.forEach((y) => { if (y !== currentYear) loadYear(y); });
+    knownYears.forEach((y) => { if (y !== currentYear) loadYear(y, { force: true }); });
   }, [knownYears]);
 
   // ── 모든 훅은 조건부 return 전에 선언 ──
