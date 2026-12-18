@@ -23,7 +23,7 @@ import { database } from "../config/firebase";
 import { sortByDateTime, toKSTDate, kstDateStr } from "../utils/dateUtils";
 import { RESERVED_SLUGS, RESERVED_NICKNAMES } from "../constants";
 import { useAuth } from "../contexts/AuthContext";
-import { useYearEventData } from "../hooks/useYearEventData";
+import { useYearEventData } from "../contexts/EventDataContext";
 import { EventCard } from "../components/events/EventCard";
 import { AttendedPicker } from "../components/AttendedPicker";
 import { AttendedReceiptModal } from "../components/AttendedReceiptModal";
@@ -235,7 +235,8 @@ export default function Activity() {
     const dbUrl = import.meta.env.VITE_FIREBASE_DATABASE_URL;
     Promise.all(
       knownYears.map(async (year) => {
-        if (shallowCheckedRef.current.has(year)) return;
+        // 다른 페이지에서 이미 받은 연도(공유 캐시)는 shallow 확인도 생략
+        if (shallowCheckedRef.current.has(year) || loadedYears.has(year)) return;
         shallowCheckedRef.current.add(year);
         try {
           const res = await fetch(`${dbUrl}/data_v3/${year}.json?shallow=true`);

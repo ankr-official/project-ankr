@@ -22,7 +22,7 @@ const SearchModal = lazy(() => import("../components/SearchModal").then((m) => (
 const ReportEventModal = lazy(() => import("../components/ReportEventModal"));
 
 // Hooks
-import { useYearEventData } from "../hooks/useYearEventData";
+import { useYearEventData } from "../contexts/EventDataContext";
 import { GENRES, toArray } from "../utils/eventFormUtils";
 import { toKSTDate, kstDateStr } from "../utils/dateUtils";
 import { useUserSettings } from "../hooks/useUserSettings";

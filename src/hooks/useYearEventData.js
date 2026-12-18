@@ -4,7 +4,9 @@ import { database } from "../config/firebase";
 
 const CURRENT_YEAR = new Date(new Date().getTime() + 9 * 60 * 60 * 1000).getUTCFullYear();
 
-export const useYearEventData = () => {
+// 앱 전체에서 1회만 호출 (EventDataProvider). 페이지는 useYearEventData()로 공유 상태를 읽는다
+// → 페이지 이동 시 리스너 재연결·재다운로드 없음. 과거 연도는 한 번 받으면 새로고침 전까지 재사용
+export const useYearEventDataSource = () => {
   const [yearData, setYearData] = useState({});
   const [loadedYears, setLoadedYears] = useState(new Set());
   const [loadingYears, setLoadingYears] = useState(new Set());
@@ -54,10 +56,11 @@ export const useYearEventData = () => {
     return unsubscribe;
   }, []);
 
-  const loadYear = async (year) => {
+  // force: 이미 받은 연도도 DB에서 다시 받아 교체 (admin 진입 시 다른 관리자의 과거 연도 수정 반영)
+  const loadYear = async (year, { force = false } = {}) => {
     if (
       year === CURRENT_YEAR ||
-      loadedYearsRef.current.has(year) ||
+      (!force && loadedYearsRef.current.has(year)) ||
       loadingYearsRef.current.has(year)
     )
       return;
@@ -70,6 +73,7 @@ export const useYearEventData = () => {
         fetched.push({ id: child.key, ...child.val() });
       });
       setYearData((prev) => {
+        if (force) return { ...prev, [year]: fetched };
         const fetchedIds = new Set(fetched.map((e) => e.id));
         const localOnly = (prev[year] || []).filter((e) => !fetchedIds.has(e.id));
         return { ...prev, [year]: [...fetched, ...localOnly] };
@@ -109,9 +113,9 @@ export const useYearEventData = () => {
     knownYears.forEach((y) => loadYear(y));
   };
 
-  // 과거 연도(get()로 1회 조회)는 child 리스너가 없으므로 저장/삭제 후 로컬 state를 직접 패치
+  // 과거 연도(get()로 1회 조회)는 리스너가 없으므로 저장/삭제 후 로컬 state를 직접 패치
   const updateLocalEvent = (year, id, newData) => {
-    if (year === CURRENT_YEAR) return; // 현재 연도는 child 리스너가 자동 처리
+    if (year === CURRENT_YEAR) return; // 현재 연도는 onValue 리스너가 자동 처리
     setYearData((prev) => ({
       ...prev,
       [year]: (prev[year] || []).map((e) =>
@@ -121,7 +125,7 @@ export const useYearEventData = () => {
   };
 
   const addLocalEvent = (year, id, data) => {
-    if (year === CURRENT_YEAR) return; // 현재 연도는 child 리스너가 자동 처리
+    if (year === CURRENT_YEAR) return; // 현재 연도는 onValue 리스너가 자동 처리
     setYearData((prev) => {
       if ((prev[year] || []).some((e) => e.id === id)) return prev; // 이미 존재하면 추가 안 함
       return {

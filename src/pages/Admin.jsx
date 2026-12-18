@@ -4,7 +4,7 @@ import { ref, remove, update, set, get } from "firebase/database";
 import { toast } from "react-toastify";
 import { database } from "../config/firebase";
 import { useAuth } from "../contexts/AuthContext";
-import { useYearEventData } from "../hooks/useYearEventData";
+import { useYearEventData } from "../contexts/EventDataContext";
 import { toArray, GENRES, needsImageCopy } from "../utils/eventFormUtils";
 import { toKSTDate, kstDateStr } from "../utils/dateUtils";
 import { uploadEventImage, uploadEventImageFromUrl } from "../utils/adminApi";
@@ -20,18 +20,50 @@ import TabBar from "../components/admin/TabBar";
 export default function Admin() {
   const navigate = useNavigate();
   const { role, user, signOut, loading: authLoading } = useAuth();
-  const { allData: events, knownYears, loadYear, loading: dataLoading, updateLocalEvent, addLocalEvent, removeLocalEvent } = useYearEventData();
-
-  // Admin은 모든 연도 데이터 필요
-  useEffect(() => {
-    const currentYear = toKSTDate(new Date()).getUTCFullYear();
-    knownYears.forEach((y) => { if (y !== currentYear) loadYear(y); });
-  }, [knownYears]);
+  const { allData: events, yearData, knownYears, loadedYears, loadingYears, loadYear, loading: dataLoading, updateLocalEvent, addLocalEvent, removeLocalEvent } = useYearEventData();
 
   // ── 모든 훅은 조건부 return 전에 선언 ──
   const [section, setSection] = useState("events");
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState("upcoming");
+
+  const currentYear = toKSTDate(new Date()).getUTCFullYear();
+  const pastYears = useMemo(() => knownYears.filter((y) => y < currentYear), [knownYears, currentYear]);
+  const futureYears = useMemo(() => knownYears.filter((y) => y > currentYear), [knownYears, currentYear]);
+
+  // 내년 이후 연도는 예정 이벤트라 항상 필요
+  useEffect(() => {
+    futureYears.forEach((y) => loadYear(y));
+  }, [futureYears]);
+
+  // 과거 연도 본 데이터는 종료·전체·수정 요청 탭에서만 받음 (용량 큼).
+  // 이번 진입에서 처음 받을 때는 공유 캐시가 있어도 force로 새로 받음 (다른 관리자의 수정 반영)
+  const needsPastYears = tab === "past" || tab === "all" || tab === "editRequests";
+  const forcedYearsRef = useRef(new Set());
+  useEffect(() => {
+    if (!needsPastYears) return;
+    pastYears.forEach((y) => {
+      if (forcedYearsRef.current.has(y)) return;
+      forcedYearsRef.current.add(y);
+      loadYear(y, { force: true });
+    });
+  }, [needsPastYears, pastYears]);
+  const pastYearsLoading = needsPastYears && pastYears.some((y) => !loadedYears.has(y) || loadingYears.has(y));
+
+  // 과거 연도 이벤트 수는 shallow(키 목록만, 수 KB)로 미리 조회 — 종료·전체 탭 개수 표시용
+  const [pastYearCounts, setPastYearCounts] = useState({});
+  useEffect(() => {
+    const dbUrl = import.meta.env.VITE_FIREBASE_DATABASE_URL;
+    pastYears.forEach(async (y) => {
+      try {
+        const res = await fetch(`${dbUrl}/data_v3/${y}.json?shallow=true`);
+        const keys = await res.json();
+        setPastYearCounts((prev) => ({ ...prev, [y]: keys && typeof keys === "object" ? Object.keys(keys).length : 0 }));
+      } catch {
+        // 개수 표시만 빠짐
+      }
+    });
+  }, [pastYears]);
   const [editingEvent, setEditingEvent] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -64,10 +96,21 @@ export default function Admin() {
 
   const stats = useMemo(() => {
     const upcoming = events.filter((e) => !isEventPast(e) && e.confirm).length;
-    const past = events.filter((e) => isEventPast(e)).length;
+    // 미확정 수는 받아 둔 연도 기준 (과거 연도는 종료·전체 탭을 열어야 포함)
     const unconfirmed = events.filter((e) => !e.confirm).length;
-    return { total: events.length, upcoming, past, unconfirmed };
-  }, [events]);
+    // 과거 연도: 받았으면 실제 개수, 아니면 shallow 개수
+    const pastYearsTotal = pastYears.reduce(
+      (sum, y) => sum + (loadedYears.has(y) ? (yearData[y] || []).length : (pastYearCounts[y] ?? 0)),
+      0,
+    );
+    const recent = knownYears.filter((y) => y >= currentYear).flatMap((y) => yearData[y] || []);
+    return {
+      total: recent.length + pastYearsTotal,
+      upcoming,
+      past: recent.filter((e) => isEventPast(e)).length + pastYearsTotal,
+      unconfirmed,
+    };
+  }, [events, yearData, knownYears, loadedYears, pastYears, pastYearCounts, currentYear]);
 
   const filteredEvents = useMemo(() => {
     let filtered = [...events];
@@ -426,7 +469,7 @@ export default function Admin() {
             ) : (
               <AdminEventsTab
                 filteredEvents={filteredEvents}
-                dataLoading={dataLoading}
+                dataLoading={dataLoading || pastYearsLoading}
                 search={search}
                 onClearSearch={() => setSearch("")}
                 onEdit={setEditingEvent}

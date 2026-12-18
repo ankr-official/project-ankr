@@ -12,7 +12,7 @@ import {
 import { database } from "../config/firebase";
 import { TREE_YEAR } from "../constants";
 import { useAuth } from "../contexts/AuthContext";
-import { useYearEventData } from "../hooks/useYearEventData";
+import { useYearEventData } from "../contexts/EventDataContext";
 import { sortByDateTime, toKSTDate, kstDateStr } from "../utils/dateUtils";
 import { exportNodeToPng, downloadDataUrl } from "../utils/exportImage";
 import { TreeCanvas } from "../components/tree/TreeCanvas";
