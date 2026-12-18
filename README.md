@@ -39,6 +39,7 @@
 | ✅ 다녀온 행사    | 지난 행사를 '다녀온 행사'로 기록, 년도/분기별 영수증 발급                 |
 | 🌙 다크 모드      | 라이트/다크 테마 전환 지원                                                |
 | 🔐 관리자 패널    | 제보·수정 요청 검토 및 이벤트 관리                                        |
+| 🔗 이벤트 링크    | 이벤트별 고유 주소(`/event/rowN`), SNS 미리보기·검색 노출 지원            |
 
 ## Tech Stack
 
@@ -46,7 +47,7 @@
 Frontend   React 19 + Vite 8 + TailwindCSS 4
 Database   Firebase Realtime Database (연도별 분할)
 Auth       Firebase Authentication (커스텀 클레임 기반 관리자 권한)
-Functions  Firebase Cloud Functions v2 (이메일 알림)
+Functions  Firebase Cloud Functions v2 (알림, 이미지 업로드, 백업, 사용자 관리 등)
 Storage    Cloudflare R2 + Worker (이벤트 포스터 이미지)
 Hosting    GitHub Pages
 ```
@@ -60,7 +61,13 @@ Hosting    GitHub Pages
 
 ### 이미지 호스팅 구조
 
-이벤트 포스터는 트위터(X)에 게시된 이미지를 수집하여 Cloudflare R2 버킷(`ankr-assets`)에 백업하고, Cloudflare Worker를 통해 서빙합니다. R2 버킷은 Private으로 설정되어 있으며 Worker를 통해서만 접근 가능합니다. Worker는 Cloudflare Free 플랜으로 운영됩니다 (100k req/일).
+이벤트 포스터는 관리자가 이벤트를 저장할 때 업로드한 파일 또는 입력한 외부 이미지 URL을 Cloud Function이 Cloudflare R2 버킷(`ankr-assets`)으로 복사해 보관합니다. 목록에는 가로 400px WebP 썸네일을, 상세 화면에는 원본을 사용합니다.
+
+R2 버킷은 Private으로 설정되어 있으며, Referer를 검사하는 Cloudflare Worker를 통해서만 접근 가능합니다. Worker는 Cloudflare Free 플랜으로 운영됩니다 (100k req/일).
+
+### SEO
+
+빌드 시 `scripts/generate-pages.js`가 확정된 이벤트마다 정적 HTML(메타·OG·JSON-LD·본문)과 `sitemap.xml`을 생성합니다. GitHub Actions가 master push와 3시간 주기로 재빌드·배포해 신규 이벤트를 반영합니다.
 
 ## 프로젝트 구조
 
@@ -79,6 +86,8 @@ src/
 ├── pages/              # 페이지 컴포넌트
 ├── utils/              # 유틸리티 함수
 └── constants/          # 장르 색상 등 전역 상수
+functions/              # Firebase Cloud Functions
+scripts/                # 정적 이벤트 페이지·sitemap 생성
 ```
 
 ## 목표
