@@ -51,7 +51,7 @@ function Home() {
 
   // Modal and navigation
   const { selectedItem, handleModalOpen, handleModalClose } =
-    useModalNavigation(data, { loadYear, knownYears, loadedYears, metaLoaded });
+    useModalNavigation(data, { knownYears, loadedYears, metaLoaded, loading });
 
   const deferredGenres = useDeferredValue(selectedGenres);
 

@@ -1,43 +1,59 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useLocation } from "react-router";
+import { ref, get } from "firebase/database";
+import { database } from "../config/firebase";
 
-export const useModalNavigation = (data, { loadYear, knownYears = [], loadedYears, metaLoaded } = {}) => {
+export const useModalNavigation = (data, { knownYears = [], loadedYears, metaLoaded, loading } = {}) => {
     const [selectedItem, setSelectedItem] = useState(null);
+    // 미로드 연도에서 단건 조회한 결과 { id, item | null }
+    const [remoteItem, setRemoteItem] = useState(null);
+    const lookedUpIdRef = useRef(null);
     const navigate = useNavigate();
     const location = useLocation();
 
-    // /event/:id URL 접근 시 meta 로드 완료 후 미로드 연도 전체 병렬 요청
-    useEffect(() => {
-        const match = location.pathname.match(/^\/event\/(.+)/);
-        if (!match || !metaLoaded) return;
-        knownYears.forEach(y => {
-            if (!loadedYears?.has(y)) loadYear?.(y);
-        });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [location.pathname, metaLoaded]);
+    const eventId = location.pathname.match(/^\/event\/(.+)/)?.[1] ?? null;
 
-    // 데이터 갱신마다 이벤트 탐색
+    // /event/:id 직접 접근: 로드된 데이터(현재 연도)에 없으면 미로드 연도에서 그 이벤트 하나만 조회
+    // (연도 전체를 받으면 ~400KB 다운로드 + 파싱으로 모바일 LCP·INP 악화)
     useEffect(() => {
-        const match = location.pathname.match(/^\/event\/(.+)/);
-        if (!match) {
+        if (!eventId || loading || !metaLoaded) return;
+        if (data.some((d) => d.id === eventId)) return;
+        if (lookedUpIdRef.current === eventId) return;
+        lookedUpIdRef.current = eventId;
+
+        const years = knownYears.filter((y) => !loadedYears?.has(y));
+        Promise.all(
+            years.map((y) =>
+                get(ref(database, `data_v3/${y}/${eventId}`))
+                    .then((snap) => (snap.exists() ? { id: eventId, ...snap.val() } : null))
+                    .catch(() => null),
+            ),
+        ).then((results) => {
+            setRemoteItem({ id: eventId, item: results.find(Boolean) || null });
+        });
+    }, [eventId, loading, metaLoaded, data, knownYears, loadedYears]);
+
+    // 데이터 갱신마다 이벤트 탐색 (로드된 데이터 우선, 없으면 단건 조회 결과)
+    useEffect(() => {
+        if (!eventId) {
             setSelectedItem(null);
             return;
         }
-        if (data.length === 0) return;
+        if (loading || !metaLoaded) return;
 
-        const idFromUrl = match[1];
-        const item = data.find(d => d.id === idFromUrl);
-        if (item && item.confirm) {
+        const remote = remoteItem?.id === eventId ? remoteItem : null;
+        const item = data.find((d) => d.id === eventId) || remote?.item || null;
+        if (item?.confirm) {
             setSelectedItem(item);
             return;
         }
 
-        // 모든 연도 로드 완료 후에도 없으면 잘못된 URL
-        if (metaLoaded && knownYears.every(y => loadedYears?.has(y))) {
+        // 찾았지만 미확정이거나, 단건 조회까지 끝났는데 없으면 잘못된 URL
+        if (item || remote) {
             setSelectedItem(null);
             navigate("/", { replace: true });
         }
-    }, [location.pathname, data, navigate, knownYears, loadedYears, metaLoaded]);
+    }, [eventId, data, remoteItem, loading, metaLoaded, navigate]);
 
     const handleModalOpen = item => {
         if (item.confirm) {

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatDate } from "../utils/dateUtils";
+import { toThumbUrl } from "../utils/imageUtils";
 
 export function EventCarousel({ events, onEventClick }) {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -50,6 +51,10 @@ export function EventCarousel({ events, onEventClick }) {
   if (events.length === 0) return null;
 
   const currentEvent = events[currentIndex];
+  // 모바일 배너(높이 128px)는 썸네일(가로 400px)로 충분 — 원본 대비 용량 ~1/10, LCP 단축
+  const isDesktop = window.matchMedia("(min-width: 1024px)").matches;
+  const originalSrc = currentEvent.img_url?.replace(/(name=)[^&]*/, "$1medium");
+  const imgSrc = isDesktop ? originalSrc : toThumbUrl(currentEvent.img_url);
 
   return (
     <div
@@ -58,7 +63,8 @@ export function EventCarousel({ events, onEventClick }) {
     >
       <div className="relative h-32 lg:h-60">
         {/* 배경 이미지 - 부드러운 페이드 전환 */}
-        <AnimatePresence mode="wait">
+        {/* initial={false}: 첫 장은 페이드인 없이 바로 표시 (LCP 지연 방지) */}
+        <AnimatePresence mode="wait" initial={false}>
           {currentEvent.img_url && (
             <motion.img
               key={currentIndex}
@@ -66,7 +72,11 @@ export function EventCarousel({ events, onEventClick }) {
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 1 }}
               transition={{ duration: 0.4, ease: "easeInOut" }}
-              src={currentEvent.img_url.replace(/(name=)[^&]*/, "$1medium")}
+              src={imgSrc}
+              onError={(e) => {
+                // 썸네일이 없는 이미지는 원본으로 대체
+                if (e.currentTarget.src !== originalSrc) e.currentTarget.src = originalSrc;
+              }}
               alt={currentEvent.event_name}
               referrerPolicy={currentEvent.img_url.includes("pbs.twimg.com") ? "no-referrer" : undefined}
               className="absolute inset-0 w-full h-full object-cover"
