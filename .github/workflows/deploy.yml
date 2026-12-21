@@ -58,6 +58,12 @@ jobs:
       - name: Build
         run: npm run build
 
+      # IndexNow 비교용: 배포 직전 운영 중인 sitemap·홈 (실패해도 진행 — 그 경우 통보만 건너뜀)
+      - name: Snapshot live sitemap for IndexNow
+        run: |
+          curl -sf https://ankr.kr/sitemap.xml -o "$RUNNER_TEMP/old-sitemap.xml" || echo "sitemap snapshot failed"
+          curl -sf https://ankr.kr/ -o "$RUNNER_TEMP/old-index.html" || echo "index snapshot failed"
+
       - name: Deploy to GitHub Pages
         uses: peaceiris/actions-gh-pages@v3
         with:
@@ -88,3 +94,8 @@ jobs:
           done
           echo "::error::Deployed assets are empty or stale after retries:$bad — re-run this workflow to redeploy"
           exit 1
+
+      # 바뀐 페이지만 검색엔진(Bing·네이버 등)에 통보. 실패해도 배포 결과에 영향 없음
+      - name: Notify IndexNow
+        continue-on-error: true
+        run: node scripts/indexnow.js "$RUNNER_TEMP/old-sitemap.xml" "$RUNNER_TEMP/old-index.html"
