@@ -454,6 +454,7 @@ export default function Activity() {
 
   const backBtn = (
     <button
+      aria-label="홈으로"
       onClick={() => navigate("/")}
       className="p-2 rounded-full text-gray-500 dark:text-gray-400 active:bg-gray-100 mouse:hover:bg-gray-100 dark:active:bg-gray-800 dark:mouse:hover:bg-gray-800 transition-colors"
     >
@@ -513,6 +514,7 @@ export default function Activity() {
           <EventCard
             event={event}
             onEventSelect={() => toggleEventVisibility(event.id)}
+            linkToEvent={false}
             showHeart={tab === "liked"}
             className={`p-4 bg-gray-100 dark:bg-gray-800 shadow transition-colors cursor-pointer active:bg-indigo-100 dark:active:bg-indigo-900/40 ${
               hasBanner ? "rounded-t-lg" : "rounded-t-lg sm:rounded-lg"
@@ -525,6 +527,7 @@ export default function Activity() {
               onClick={(e) => e.stopPropagation()}
             >
               <button
+                aria-label="관심 행사로 되돌리기"
                 onClick={() => reclassifyToLiked(event.id)}
                 className="w-6 h-6 p-0 rounded-full bg-indigo-600 flex items-center justify-center active:opacity-70 mouse:hover:opacity-70 transition-opacity"
               >
@@ -725,6 +728,7 @@ export default function Activity() {
                     placeholder="닉네임 입력 (최대 20자)"
                   />
                   <button
+                    aria-label="닉네임 저장"
                     onClick={saveNickname}
                     disabled={nicknameSaving}
                     className="p-1 text-indigo-600 dark:text-indigo-400 disabled:opacity-40"
@@ -732,6 +736,7 @@ export default function Activity() {
                     <CheckIcon className="w-4 h-4" />
                   </button>
                   <button
+                    aria-label="닉네임 수정 취소"
                     onClick={() => setEditingNickname(false)}
                     className="p-1 text-gray-400"
                   >
@@ -744,6 +749,7 @@ export default function Activity() {
                     {displayName}
                   </span>
                   <button
+                    aria-label="닉네임 수정"
                     onClick={() => {
                       setNicknameInput(profile?.nickname || "");
                       setEditingNickname(true);
@@ -778,6 +784,7 @@ export default function Activity() {
                           className="w-28 text-xs text-gray-700 dark:text-gray-300 bg-transparent border-b border-indigo-400 focus:outline-hidden"
                         />
                         <button
+                          aria-label="주소 저장"
                           onClick={saveSlugEdit}
                           disabled={
                             editSlug.status !== "available" || slugEditSaving
@@ -787,6 +794,7 @@ export default function Activity() {
                           <CheckIcon className="w-3.5 h-3.5" />
                         </button>
                         <button
+                          aria-label="주소 수정 취소"
                           onClick={() => {
                             setEditingSlug(false);
                             editSlug.reset();
@@ -817,6 +825,7 @@ export default function Activity() {
                         ankr.kr/@{profile?.activitySlug}
                       </button>
                       <button
+                        aria-label="주소 수정"
                         onClick={() => {
                           editSlug.reset(profile?.activitySlug || "");
                           setEditingSlug(true);

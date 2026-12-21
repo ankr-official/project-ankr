@@ -99,6 +99,9 @@ export const SearchModal = ({
     <div className="fixed inset-0 z-50 flex items-start justify-start overflow-hidden bg-black/50 backdrop-blur-xs lg:justify-center lg:pt-16">
       <div
         ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label="이벤트 검색"
         className="w-full lg:max-w-3xl h-full lg:h-auto lg:max-h-[85vh] bg-gray-100 dark:bg-gray-800 lg:rounded-lg shadow-xl lg:mx-4 lg:mt-16 flex flex-col transition-colors"
       >
         <div className="sticky top-0 z-10 p-3 bg-white dark:bg-gray-800 border-b border-gray-300 dark:border-gray-700 lg:rounded-t-lg lg:p-4 transition-colors">
@@ -110,6 +113,7 @@ export const SearchModal = ({
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="이벤트명, 장소, 장르로 검색..."
+                aria-label="이벤트명, 장소, 장르로 검색"
                 className="w-full px-4 py-2.5 pl-10 pr-10 text-gray-900 dark:text-white bg-gray-100 dark:bg-gray-700 lg:rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500 text-base transition-colors"
                 enterKeyHint="search"
               />

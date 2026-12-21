@@ -31,7 +31,7 @@ const Section = ({ number, children }) => (
 );
 
 const Table = ({ headers, rows }) => (
-  <div className="overflow-x-auto mt-3">
+  <div className="overflow-x-auto mt-3" tabIndex={0} role="region" aria-label={headers.join(", ")}>
     <table className="w-full text-sm border-collapse">
       <thead>
         <tr className="bg-gray-100 dark:bg-gray-800">

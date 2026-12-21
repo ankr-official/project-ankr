@@ -7,6 +7,7 @@ import { MobileGenreFilter } from "./MobileGenreFilter";
 import { EventCard } from "./EventCard";
 import { ImageWithSkeleton } from "../common/ImageWithSkeleton";
 import { toThumbUrl } from "../../utils/imageUtils";
+import { EventLink } from "../common/EventLink";
 
 export const EventTable = ({
   events,
@@ -14,12 +15,14 @@ export const EventTable = ({
   onEventSelect,
   selectedGenres,
   onGenreChange,
+  // 표 이름 (AI 에이전트·화면 낭독기: "예정된 이벤트" / "지난 이벤트")
+  label = "이벤트 목록",
 }) => {
   return (
     <div className={`relative rounded-lg shadow-none lg:shadow-sm ${className}`}>
       {/* Desktop Table View */}
       <div className="hidden overflow-x-auto w-full lg:block">
-        <table className="min-w-full table-auto min-h-fit">
+        <table aria-label={label} className="min-w-full table-auto min-h-fit">
           <thead className="bg-gray-200 dark:bg-gray-900 transition-colors">
             <tr className="[&>th]:px-6 [&>th]:py-3 [&>th]:text-center [&>th]:text-md [&>th]:font-semibold [&>th]:text-gray-700 dark:[&>th]:text-gray-300 [&>th]:h-12">
               <th>일정</th>
@@ -45,24 +48,25 @@ export const EventTable = ({
                   <td>{formatDate(item.schedule, item.time_entrance || item.time_start)}</td>
                   <td className="w-[35%]">
                     <div className="flex items-center">
+                      {/* 썸네일은 바로 옆 이벤트명과 중복이라 장식 처리(alt="") */}
                       {item.img_url ? (
                         <ImageWithSkeleton
                           src={toThumbUrl(item.img_url)}
                           fallbackSrc={item.img_url}
-                          alt={item.event_name}
+                          alt=""
                           wrapperClassName="h-[50px] w-[50px] shrink-0 rounded-full mr-3"
                           imgClassName="object-cover w-full h-full"
                         />
                       ) : (
                         <img
                           src="./dummy.svg"
-                          alt="Dummy"
+                          alt=""
                           loading="lazy"
                           className="h-[50px] w-[50px] max-w-[50px] rounded-full mr-3 object-cover"
                         />
                       )}
                       <div className="overflow-hidden text-left whitespace-nowrap text-ellipsis max-w-[30vw]">
-                        {item.event_name}
+                        <EventLink eventId={item.id}>{item.event_name}</EventLink>
                       </div>
                     </div>
                   </td>
@@ -80,6 +84,7 @@ export const EventTable = ({
                       <HeartButton
                         eventId={item.id}
                         eventDate={item.schedule}
+                        eventName={item.event_name}
                       />
                     </div>
                   </td>

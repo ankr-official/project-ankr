@@ -129,6 +129,7 @@ export default function ActivitySetupModal({ onClose }) {
             </h2>
           </div>
           <button
+            aria-label="닫기"
             onClick={onClose}
             className="p-1 rounded-full text-gray-500 dark:text-gray-400 active:bg-gray-100 mouse:hover:bg-gray-100 dark:active:bg-gray-800 dark:mouse:hover:bg-gray-800 transition-colors"
           >

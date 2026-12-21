@@ -84,8 +84,10 @@ export const Header = ({ onSearchOpen }) => {
 
   return (
     <>
-      <div className="flex flex-col gap-3 justify-between items-center mb-6 transition-colors lg:flex-row lg:gap-4 lg:px-2">
+      <header className="flex flex-col gap-3 justify-between items-center mb-6 transition-colors lg:flex-row lg:gap-4 lg:px-2">
         <div className="flex flex-1 justify-between items-center w-full">
+          {/* 페이지 대표 제목(h1) — index.css의 h1 크기(3.2em)는 m-0·text-base로 무력화, 보이는 모양은 기존 그대로 */}
+          <h1 className="flex flex-1 m-0 text-base leading-none">
           <a
             href="/"
             className="inline-flex flex-1 gap-2 items-center p-2 text-xl font-bold text-left text-gray-900 transition-opacity text-balance md:text-3xl dark:text-white active:opacity-50 mouse:hover:opacity-50"
@@ -97,6 +99,7 @@ export const Header = ({ onSearchOpen }) => {
             />
             <span>ANKR.KR</span>
           </a>
+          </h1>
           <div className="flex gap-2 items-center lg:hidden">
             <ThemeToggle />
             <div className="relative" ref={loginRefMobile}>
@@ -155,7 +158,7 @@ export const Header = ({ onSearchOpen }) => {
             )}
           </div>
         </div>
-      </div>
+      </header>
 
       {showSettings && <SettingsModal onClose={() => setShowSettings(false)} />}
       {showActivitySetup && <ActivitySetupModal onClose={() => setShowActivitySetup(false)} />}

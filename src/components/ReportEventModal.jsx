@@ -73,7 +73,7 @@ export default function ReportEventModal({
   const isDisabled = isSaving || isLimitReached;
 
   return (
-    <ModalShell onClose={onClose}>
+    <ModalShell onClose={onClose} label="이벤트 제보하기">
       {/* Header */}
       <div className="flex items-start justify-between px-6 py-4 border-b border-gray-200/70 dark:border-gray-800">
         <div>

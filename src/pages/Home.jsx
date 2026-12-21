@@ -239,12 +239,14 @@ function Home() {
               <button
                 className={`text-sm py-2  w-full lg:w-fit ${activeTab === "current" ? "bg-indigo-800" : "bg-indigo-900/50"}`}
                 onClick={() => setActiveTab("current")}
+                aria-pressed={activeTab === "current"}
               >
                 예정된 이벤트
               </button>
               <button
                 className={`text-sm py-2  w-full lg:w-fit ${activeTab === "past" ? "bg-indigo-800" : "bg-indigo-900/50"}`}
                 onClick={() => setActiveTab("past")}
+                aria-pressed={activeTab === "past"}
               >
                 지난 이벤트
               </button>
@@ -256,6 +258,7 @@ function Home() {
             {viewMode === "table" ? (
               activeTab === "current" ? (
                 <EventTable
+                  label="예정된 이벤트"
                   events={currentEvents}
                   onEventSelect={handleModalOpen}
                   selectedGenres={selectedGenres}
@@ -264,6 +267,7 @@ function Home() {
               ) : (
                 <div>
                   <EventTable
+                    label="지난 이벤트"
                     events={shownPastEvents}
                     className="opacity-70"
                     onEventSelect={handleModalOpen}

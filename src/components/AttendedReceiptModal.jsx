@@ -103,6 +103,7 @@ export function AttendedReceiptModal({
               ) : null}
             </div>
             <button
+              aria-label="닫기"
               onClick={onClose}
               className="p-1.5 rounded-full text-white active:bg-white/10 mouse:hover:bg-white/10 transition-colors"
             >
