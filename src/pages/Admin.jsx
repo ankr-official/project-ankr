@@ -328,7 +328,7 @@ export default function Admin() {
     <div className="min-h-screen bg-indigo-50/50 dark:bg-[#242424] transition-colors">
       <AdminHeader user={user} signOut={signOut} navigate={navigate} />
 
-      <main className="max-w-7xl mx-auto px-4 py-6 space-y-5">
+      <div className="max-w-7xl mx-auto px-4 py-6 space-y-5">
         {/* Section selector */}
         <div className="flex gap-1 p-1 rounded-xl w-full sm:w-fit bg-gray-200/60 dark:bg-gray-800/60">
           <button
@@ -480,7 +480,7 @@ export default function Admin() {
             )}
           </>
         )}
-      </main>
+      </div>
 
       {editingEvent !== null && (
         <EventEditModal

@@ -114,7 +114,7 @@ export default function EditRequestModal({
   const isDisabled = isSaving || isLimitReached;
 
   return (
-    <ModalShell onClose={onClose} zIndex={60}>
+    <ModalShell onClose={onClose} zIndex={60} label="정보 수정 요청">
       {/* Header */}
       <div className="flex items-start justify-between px-6 py-4 border-b border-gray-200/70 dark:border-gray-800">
         <div>

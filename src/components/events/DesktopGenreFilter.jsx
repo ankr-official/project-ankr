@@ -20,6 +20,8 @@ export const DesktopGenreFilter = ({ selectedGenres, onGenreChange }) => {
     <div className="relative h-full" ref={dropdownRef}>
       <button
         onClick={() => setIsDropdownOpen(!isDropdownOpen)}
+        aria-label="장르 필터"
+        aria-expanded={isDropdownOpen}
         className="flex gap-2 justify-start items-center px-2 py-1 text-sm text-black dark:text-white bg-gray-300 dark:bg-gray-800 rounded-lg border border-gray-700 dark:border-gray-700 active:bg-gray-400 mouse:hover:bg-gray-400 dark:active:bg-gray-700 dark:mouse:hover:bg-gray-700 focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
       >
         <span>장르</span>
@@ -40,7 +42,7 @@ export const DesktopGenreFilter = ({ selectedGenres, onGenreChange }) => {
         </svg>
       </button>
       {isDropdownOpen && (
-        <div className="absolute z-40 mt-1 w-48 bg-gray-300 dark:bg-gray-800 rounded-lg border border-gray-700 dark:border-gray-700 shadow-lg">
+        <div role="group" aria-label="장르 선택" className="absolute z-40 mt-1 w-48 bg-gray-300 dark:bg-gray-800 rounded-lg border border-gray-700 dark:border-gray-700 shadow-lg">
           <div className="p-2 space-y-1">
             {[
               "all",

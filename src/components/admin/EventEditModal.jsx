@@ -201,7 +201,7 @@ export default function EventEditModal({
     const isDisabled = isSaving;
 
     return (
-        <ModalShell onClose={onClose} maxHeight="calc(100dvh - 5rem)">
+        <ModalShell onClose={onClose} maxHeight="calc(100dvh - 5rem)" label="이벤트 편집">
             {/* Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200/70 dark:border-gray-800">
                 <h2 className="text-base font-bold text-gray-900 dark:text-white">

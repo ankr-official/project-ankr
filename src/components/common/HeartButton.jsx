@@ -14,6 +14,8 @@ export function HeartButton({
   className = "",
   buttonClassName = "",
   label,
+  // 목록처럼 버튼이 여러 개인 곳에서 어느 이벤트의 버튼인지 구분 (AI 에이전트·화면 낭독기)
+  eventName,
 }) {
   const { isLoggedIn } = useAuth();
   const { liked, toggle } = useLike(eventId);
@@ -50,7 +52,7 @@ export function HeartButton({
         <button
           onClick={handleClick}
           className={`group flex items-center justify-center p-0 ${buttonClassName}`}
-          aria-label={liked ? "관심 행사 취소" : "관심 행사 등록"}
+          aria-label={`${eventName ? `${eventName} ` : ""}${liked ? "관심 행사 취소" : "관심 행사 등록"}`}
         >
           {liked ? (
             <HeartSolid className="w-6 h-6 text-red-500 lg:group-hover:scale-110 transition-transform" />

@@ -32,6 +32,8 @@ function AppContent() {
       />
       <Router>
         <div className="rounded-lg bg-indigo-50/50 dark:bg-[#242424] min-h-screen transition-colors">
+          {/* 본문 랜드마크 — 모든 페이지 공통 (AI 에이전트·화면 낭독기가 본문을 찾는 기준) */}
+          <main>
           <Suspense
             fallback={
               <div
@@ -58,6 +60,7 @@ function AppContent() {
               <Route path="*" element={<Home />} />
             </Routes>
           </Suspense>
+          </main>
           <footer className="w-full py-8 mt-8 text-gray-600 dark:text-gray-300 bg-gray-300 dark:bg-gray-900 transition-colors">
             <div className="container px-4 mx-auto">
               <div className="flex flex-col items-center space-y-4">

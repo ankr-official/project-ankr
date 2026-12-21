@@ -99,6 +99,7 @@ export function AttendedPicker({ user, allEvents, likes, onClose, knownYears = [
             다녀온 행사 추가
           </h2>
           <button
+            aria-label="닫기"
             onClick={onClose}
             className="p-1 rounded-full text-gray-500 active:bg-gray-100 mouse:hover:bg-gray-100 dark:active:bg-gray-800 dark:mouse:hover:bg-gray-800 transition-colors"
           >

@@ -230,7 +230,7 @@ const EventCalendar = ({
     <div>
       {/* 장르 필터 */}
       <div className="top-0 z-10 p-2 lg:p-4 mb-4 lg:mb-0 bg-gray-200 dark:bg-gray-900 rounded-lg lg:rounded-bl-none lg:rounded-br-none transition-colors">
-        <div className="flex flex-wrap gap-1.5 lg:gap-2">
+        <div role="group" aria-label="장르 필터" className="flex flex-wrap gap-1.5 lg:gap-2">
           {[
             "all",
             ...Object.keys(GENRE_COLORS).filter((genre) => genre !== "default"),
@@ -238,6 +238,7 @@ const EventCalendar = ({
             <button
               key={genre}
               onClick={() => onGenreChange(genre)}
+              aria-pressed={selectedGenres.includes(genre)}
               className={`px-2.5 py-1.5 lg:px-3 lg:py-1 text-sm font-medium rounded-full transition-colors ${
                 selectedGenres.includes(genre)
                   ? "bg-indigo-600 dark:bg-indigo-600 text-white"
@@ -253,6 +254,7 @@ const EventCalendar = ({
         {/* 월 이동 컨트롤 */}
         <div className="relative flex items-center justify-center gap-8 mb-4">
           <button
+            aria-label="이전 달"
             onClick={prevMonth}
             className="p-3 text-lg text-gray-700 dark:text-gray-400 bg-indigo-100 dark:bg-indigo-900 lg:pl-6 lg:pr-6 lg:p-2 active:bg-indigo-200 mouse:hover:bg-indigo-200 dark:active:bg-indigo-800 dark:mouse:hover:bg-indigo-800 active:text-gray-900 mouse:hover:text-gray-900 dark:active:text-white dark:mouse:hover:text-white lg:text-base transition-colors"
           >
@@ -283,6 +285,7 @@ const EventCalendar = ({
             )}
           </div>
           <button
+            aria-label="다음 달"
             onClick={nextMonth}
             className="p-3 text-lg text-gray-700 dark:text-gray-400 bg-indigo-100 dark:bg-indigo-900 lg:p-2 lg:pl-6 lg:pr-6 active:bg-indigo-200 mouse:hover:bg-indigo-200 dark:active:bg-indigo-800 dark:mouse:hover:bg-indigo-800 active:text-gray-900 mouse:hover:text-gray-900 dark:active:text-white dark:mouse:hover:text-white lg:text-base transition-colors"
           >
@@ -300,6 +303,7 @@ const EventCalendar = ({
                   년/월 바로가기
                 </h3>
                 <button
+                  aria-label="닫기"
                   onClick={() => setShowDatePicker(false)}
                   className="p-1 text-gray-600 dark:text-gray-400 transition-colors rounded-sm active:text-gray-900 mouse:hover:text-gray-900 dark:active:text-white dark:mouse:hover:text-white active:bg-gray-200 mouse:hover:bg-gray-200 dark:active:bg-gray-800 dark:mouse:hover:bg-gray-800"
                 >
@@ -434,19 +438,43 @@ const EventCalendar = ({
             const isCurrentMonth = isSameMonth(day, currentDate);
             const isPast = isPastDate(day);
             const holidayList = getHoliday(day);
+            const isToday = kstDateStr(day) === todayKST;
+            const isSelected = !!selectedDate && isSameDay(day, selectedDate);
+            // AI 에이전트·화면 낭독기용 이름: "12월 25일 (금), 오늘, 성탄절, 이벤트 3개: A, B, C"
+            const dayLabel = [
+              format(day, "M월 d일 (eee)", { locale: ko }),
+              isToday && "오늘",
+              ...(holidayList || []),
+              dayEvents.length
+                ? `이벤트 ${dayEvents.length}개: ${dayEvents.map((e) => e.event_name).join(", ")}`
+                : "이벤트 없음",
+            ]
+              .filter(Boolean)
+              .join(", ");
 
             return (
               <div
                 key={day.toString()}
+                role="button"
+                tabIndex={0}
+                aria-label={dayLabel}
+                aria-pressed={isSelected}
+                aria-current={isToday ? "date" : undefined}
                 onClick={() => handleDateClick(day)}
-                className={`min-h-[80px] lg:min-h-[100px] p-0.5 lg:p-1 rounded cursor-pointer transition-colors ${
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    handleDateClick(day);
+                  }
+                }}
+                className={`min-h-[80px] lg:min-h-[100px] p-0.5 lg:p-1 rounded cursor-pointer transition-colors focus:outline-hidden focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                   !isCurrentMonth
                     ? "bg-gray-200/10 dark:bg-gray-700/10"
                     : isPast
                       ? "bg-gray-200/40 dark:bg-gray-700/40"
                       : "bg-gray-300/50 dark:bg-gray-700/80"
-                } ${kstDateStr(day) === todayKST ? "ring-2 ring-indigo-500 dark:ring-indigo-500" : ""} ${
-                  selectedDate && isSameDay(day, selectedDate)
+                } ${isToday ? "ring-2 ring-indigo-500 dark:ring-indigo-500" : ""} ${
+                  isSelected
                     ? "ring-2 ring-indigo-400 dark:ring-indigo-300"
                     : ""
                 }`}

@@ -241,6 +241,7 @@ export default function YearEndTree() {
         {/* Header */}
         <div className="flex items-center gap-3 mb-2">
           <button
+            aria-label="홈으로"
             onClick={() => navigate("/")}
             className="p-2 rounded-full text-gray-500 dark:text-gray-400 active:bg-gray-100 mouse:hover:bg-gray-100 dark:active:bg-gray-800 dark:mouse:hover:bg-gray-800 transition-colors"
           >

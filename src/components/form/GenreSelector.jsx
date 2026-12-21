@@ -77,6 +77,7 @@ export function GenreSelector({
                             >
                                 {g}
                                 <button
+                                    aria-label={`${g} 장르 삭제`}
                                     type="button"
                                     onClick={e => {
                                         e.stopPropagation();

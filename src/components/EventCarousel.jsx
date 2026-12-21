@@ -3,6 +3,7 @@ import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/24/outline";
 import { motion, AnimatePresence } from "framer-motion";
 import { formatDate } from "../utils/dateUtils";
 import { toThumbUrl } from "../utils/imageUtils";
+import { EventLink } from "./common/EventLink";
 
 export function EventCarousel({ events, onEventClick }) {
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -106,7 +107,7 @@ export function EventCarousel({ events, onEventClick }) {
 
               {/* 이벤트 이름 */}
               <h2 className="text-2xl lg:text-3xl font-extrabold tracking-tight  dark:text-white">
-                {currentEvent.event_name}
+                <EventLink eventId={currentEvent.id}>{currentEvent.event_name}</EventLink>
               </h2>
 
               {/* 장소 정보 */}
@@ -120,6 +121,7 @@ export function EventCarousel({ events, onEventClick }) {
 
       {/* 좌우 네비게이션 버튼 */}
       <button
+        aria-label="이전 이벤트"
         onClick={(e) => {
           e.stopPropagation();
           prevSlide();
@@ -129,6 +131,7 @@ export function EventCarousel({ events, onEventClick }) {
         <ChevronLeftIcon className="w-6 h-6" />
       </button>
       <button
+        aria-label="다음 이벤트"
         onClick={(e) => {
           e.stopPropagation();
           nextSlide();
@@ -145,6 +148,8 @@ export function EventCarousel({ events, onEventClick }) {
       >
         {events.map((event, index) => (
           <button
+            aria-label={`${index + 1}번째 이벤트: ${event.event_name}`}
+            aria-current={index === currentIndex ? "true" : undefined}
             key={event.id}
             onClick={(e) => {
               e.stopPropagation();

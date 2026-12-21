@@ -128,6 +128,7 @@ export default function ActivityGuest() {
 
   const backBtn = (
     <button
+      aria-label="홈으로"
       onClick={() => navigate("/")}
       className="p-2 rounded-full text-gray-500 dark:text-gray-400 active:bg-gray-100 mouse:hover:bg-gray-100 dark:active:bg-gray-800 dark:mouse:hover:bg-gray-800 transition-colors"
     >
@@ -148,9 +149,9 @@ export default function ActivityGuest() {
       <>
         <div className="flex items-center gap-3 mb-8">{backBtn}</div>
         <div className="text-center py-16">
-          <p className="text-gray-500 dark:text-gray-400 font-medium">
+          <h1 className="m-0 text-base text-gray-500 dark:text-gray-400 font-medium">
             존재하지 않는 페이지입니다.
-          </p>
+          </h1>
         </div>
       </>,
     );

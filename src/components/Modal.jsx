@@ -231,6 +231,7 @@ const ModalContent = ({
         </div>
       </div>
       <button
+        aria-label="닫기"
         onClick={onClose}
         className="hidden lg:flex p-1 w-8 h-8 items-center justify-center text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 rounded-full active:bg-gray-200 mouse:hover:bg-gray-200 dark:active:bg-gray-700 dark:mouse:hover:bg-gray-700 transition-colors"
       >
@@ -484,6 +485,9 @@ export function Modal({
               exit={{ y: "100%" }}
               transition={{ type: "tween", duration: 0.22, ease: "easeIn" }}
               style={{ y: dragY }}
+              role="dialog"
+              aria-modal="true"
+              aria-label={data?.event_name || "이벤트 상세"}
               className="w-full h-[80vh] rounded-t-3xl lg:rounded-xl lg:max-w-3xl lg:h-auto lg:max-h-[90vh] lg:overflow-y-auto bg-gray-200 dark:bg-gray-900 transition-colors"
               onClick={(e) => e.stopPropagation()}
             >

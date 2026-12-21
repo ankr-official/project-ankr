@@ -45,6 +45,7 @@ export function TreeMonthPicker({ month, events, selectedId, attendedIds, onPick
           </h2>
           <div className="flex items-center gap-1">
             <button
+              aria-label="닫기"
               onClick={onClose}
               className="p-1 rounded-full text-gray-500 active:bg-gray-100 mouse:hover:bg-gray-100 dark:active:bg-gray-800 dark:mouse:hover:bg-gray-800 transition-colors"
             >

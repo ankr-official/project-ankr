@@ -1,8 +1,9 @@
 export const ViewModeToggle = ({ viewMode, onViewModeChange }) => {
   return (
-    <div className="flex border-b border-gray-200 dark:border-gray-700 mb-4">
+    <div role="group" aria-label="보기 방식" className="flex border-b border-gray-200 dark:border-gray-700 mb-4">
       <button
         onClick={() => onViewModeChange("calendar")}
+        aria-pressed={viewMode === "calendar"}
         className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors duration-200 inline-flex items-center gap-2 rounded-none focus:outline-hidden ${
           viewMode === "calendar"
             ? "text-indigo-600 dark:text-indigo-400 border-b-indigo-600 dark:border-b-indigo-400"
@@ -35,6 +36,7 @@ export const ViewModeToggle = ({ viewMode, onViewModeChange }) => {
       </button>
       <button
         onClick={() => onViewModeChange("table")}
+        aria-pressed={viewMode === "table"}
         className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors duration-200 inline-flex items-center gap-2 rounded-none focus:outline-hidden ${
           viewMode === "table"
             ? "text-indigo-600 dark:text-indigo-400 border-b-indigo-600 dark:border-b-indigo-400"

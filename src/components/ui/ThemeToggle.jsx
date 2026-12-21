@@ -10,7 +10,8 @@ const ThemeToggle = () => {
     <button
       onClick={toggleTheme}
       className="inline-flex items-center gap-2 rounded-full px-3 py-2 bg-transparent active:bg-black/5 mouse:hover:bg-black/5 dark:active:bg-white/5 dark:mouse:hover:bg-white/5 transition-colors focus:outline-hidden"
-      aria-label="Toggle theme"
+      aria-label="다크 모드"
+      aria-pressed={isDark}
       title={isDark ? "라이트 모드로 전환" : "다크 모드로 전환"}
       type="button"
     >
