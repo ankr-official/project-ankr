@@ -6,6 +6,8 @@
  * 각 파일은 dist/index.html(앱 셸)과 동일하되 title·description·OG·JSON-LD만 이벤트별로 교체하므로
  * 사용자에게는 기존과 똑같이 SPA가 뜨고, JS를 실행하지 않는 봇은 이벤트 메타를 읽는다.
  *
+ * 홈(index.html)에도 다가오는 이벤트 목록을 본문으로 넣고, AI용 요약 llms.txt를 함께 생성한다.
+ *
  * 사용: node scripts/generate-pages.js [distDir]
  */
 import { readFileSync, writeFileSync, mkdirSync } from "fs";
@@ -192,13 +194,78 @@ function eventPage(template, id, event, prev, next) {
     `<h1>${escapeHtml(name)}</h1>`,
     `<dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${escapeHtml(v)}</dd>`).join("")}</dl>`,
     event.etc ? `<p style="white-space:pre-line">${escapeHtml(event.etc)}</p>` : "",
-    event.event_url ? `<p><a href="${escapeHtml(event.event_url)}" rel="nofollow noopener">이벤트 SNS 게시물</a></p>` : "",
+    /^https?:\/\//i.test(event.event_url || "") ? `<p><a href="${escapeHtml(event.event_url)}" rel="nofollow noopener">이벤트 SNS 게시물</a></p>` : "",
     prev || next
       ? `<nav><ul>${prev ? `<li>이전 이벤트: ${eventLink(prev)}</li>` : ""}${next ? `<li>다음 이벤트: ${eventLink(next)}</li>` : ""}</ul></nav>`
       : "",
   ].join("");
 
   return renderPage(template, { title, description, url, image, jsonLd, rootHtml });
+}
+
+// 예정/종료 판단 — 앱과 동일: time_start 있으면 시각 비교, 없으면 KST 날짜 비교
+const isUpcoming = (e, now) => {
+  if (e.time_start) return !(new Date(e.time_start) < now);
+  const todayKST = new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  return !(scheduleDate(e.schedule) < todayKST);
+};
+
+// "2026년 12월 24일 (목) 19:00"
+const eventWhen = (e) => {
+  const date = scheduleDate(e.schedule);
+  const time = toKSTTime(e.time_start);
+  return [date && formatDateKo(date), time].filter(Boolean).join(" ");
+};
+
+const SITE_SUMMARY =
+  "한국 서브컬쳐 DJ 이벤트(애니송클럽·아니쿠라, 원곡, 리믹스, 리듬게임 등)의 일정·장소·장르를 모아 보여주는 캘린더입니다.";
+
+// 홈 정적 본문 — JS를 실행하지 않는 크롤러(대부분의 AI 크롤러 포함)가 다가오는 일정을 읽도록
+function homeRootHtml(upcoming, recentPast, generatedAt) {
+  const item = (e) =>
+    `<li>${escapeHtml(eventWhen(e))} — <a href="/event/${e.id}">${escapeHtml(e.event_name || "이벤트")}</a>` +
+    `${e.location ? ` · ${escapeHtml(e.location)}` : ""}` +
+    `${toArray(e.genre).length ? ` · ${escapeHtml(toArray(e.genre).join(", "))}` : ""}</li>`;
+  return [
+    `<h1>ANKR.KR · 한국 서브컬쳐 DJ 이벤트 캘린더</h1>`,
+    `<p>${escapeHtml(SITE_SUMMARY)}</p>`,
+    `<h2>다가오는 이벤트</h2>`,
+    upcoming.length ? `<ul>${upcoming.map(item).join("")}</ul>` : `<p>등록된 예정 이벤트가 없습니다.</p>`,
+    recentPast.length ? `<h2>최근 지난 이벤트</h2><ul>${recentPast.map(item).join("")}</ul>` : "",
+    `<p>${escapeHtml(generatedAt)} 기준 · 3시간마다 갱신</p>`,
+  ].join("");
+}
+
+// 마크다운 한 줄 텍스트 — 줄바꿈·링크 문법 문자로 목록 구조를 깨거나 가짜 링크·섹션을 만들지 못하게
+const mdText = (str) => String(str ?? "").replace(/\s+/g, " ").replace(/([\\[\]<>`])/g, "\\$1").trim();
+
+// llms.txt (https://llmstxt.org) — AI가 사이트 구조와 최신 일정을 바로 파악하도록 하는 마크다운 요약
+function buildLlmsTxt(upcoming, total, generatedAt) {
+  const line = (e) => {
+    const extra = mdText([e.location, toArray(e.genre).join(", ")].filter(Boolean).join(" · "));
+    return `- [${mdText(`${eventWhen(e)} ${e.event_name || "이벤트"}`)}](${BASE_URL}/event/${e.id})${extra ? `: ${extra}` : ""}`;
+  };
+  return [
+    "# ANKR.KR",
+    "",
+    `> ${SITE_SUMMARY}`,
+    "",
+    `- 모든 날짜·시간은 한국 표준시(KST, UTC+9) 기준입니다.`,
+    `- 이벤트마다 상세 페이지(${BASE_URL}/event/row{번호})가 있고, 날짜·시간·장소·장르·주최 SNS 링크와 schema.org Event 구조화 데이터를 담고 있습니다.`,
+    `- 전체 이벤트 페이지 목록(${total}개, 2012년~): ${BASE_URL}/sitemap.xml`,
+    `- 이 파일은 ${generatedAt} 기준이며 3시간마다 갱신됩니다.`,
+    "",
+    "## 다가오는 이벤트",
+    "",
+    ...(upcoming.length ? upcoming.map(line) : ["- 등록된 예정 이벤트가 없습니다."]),
+    "",
+    "## 페이지",
+    "",
+    `- [홈 (이벤트 캘린더)](${BASE_URL}/): 예정·지난 이벤트 목록과 달력`,
+    `- [이용약관](${BASE_URL}/terms)`,
+    `- [개인정보 처리방침](${BASE_URL}/privacy)`,
+    "",
+  ].join("\n");
 }
 
 const STATIC_PAGES = [
@@ -229,7 +296,11 @@ function buildSitemap(urls) {
 }
 
 async function main() {
-  const template = readFileSync(resolve(DIST, "index.html"), "utf-8");
+  // 재실행 시 index.html엔 이전 실행의 홈 본문이 들어 있으므로 빈 #root로 되돌려 템플릿으로 사용
+  const template = readFileSync(resolve(DIST, "index.html"), "utf-8").replace(
+    /<div id="root"><main[\s\S]*?<\/main><\/div>/,
+    '<div id="root"></div>',
+  );
 
   const years = await fetchJson(`${dbUrl}/data_v3/meta/years.json`);
   if (!Array.isArray(years)) throw new Error("meta/years is not an array");
@@ -269,7 +340,28 @@ async function main() {
   }
 
   writeFileSync(resolve(DIST, "sitemap.xml"), buildSitemap(sitemapUrls), "utf-8");
-  console.log(`✅ event pages: ${count}, static pages: ${STATIC_PAGES.length}, sitemap URLs: ${sitemapUrls.length}`);
+
+  // 홈 본문 + llms.txt (index.html은 위 페이지들의 템플릿이므로 마지막에 덮어씀)
+  const now = new Date();
+  const generatedAt = `${new Date(now.getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 16).replace("T", " ")} KST`;
+  const upcoming = all.filter((e) => isUpcoming(e, now));
+  const recentPast = all.filter((e) => !isUpcoming(e, now)).slice(-10).reverse();
+  writeFileSync(
+    resolve(DIST, "index.html"),
+    renderPage(template, {
+      title: "한국 서브컬쳐 DJ 이벤트 캘린더 | ANKR.KR",
+      description:
+        "한국 서브컬쳐 DJ 공연 일정, 장소 등의 정보를 한눈에 확인할 수 있는 ANKR.KR입니다. 애니송클럽(아니쿠라)을 비롯한 원곡, 리믹스, 리듬게임 등 서브컬쳐 DJ 이벤트 전반의 정보를 제공합니다.",
+      url: BASE_URL,
+      rootHtml: homeRootHtml(upcoming, recentPast, generatedAt),
+    }),
+    "utf-8",
+  );
+  writeFileSync(resolve(DIST, "llms.txt"), buildLlmsTxt(upcoming, count, generatedAt), "utf-8");
+
+  console.log(
+    `✅ event pages: ${count}, static pages: ${STATIC_PAGES.length}, sitemap URLs: ${sitemapUrls.length}, home upcoming: ${upcoming.length}`,
+  );
 }
 
 main().catch((e) => {
