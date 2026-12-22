@@ -12,13 +12,51 @@ import { toThumbUrl } from "../../utils/imageUtils";
 const UPLOAD_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
 
-/** X(fxtwitter) / 인스타(fetchInstagramPost 함수) 게시물 → { text, parsed, url(정규화된 게시물 URL) } */
+const fetchJson = async (url) => {
+    const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+};
+
+// X 게시물: fxtwitter 실패 시 vxtwitter(다른 운영자)로 대체 — 한쪽이 중단돼도 가져오기 유지.
+// 둘 다 fxtwitter 응답 모양({ text, media: { photos, videos } })으로 맞춰 parseTweetData를 그대로 사용
+const X_PROVIDERS = [
+    async ({ user, id }) => {
+        const data = await fetchJson(`https://api.fxtwitter.com/${user}/status/${id}`);
+        if (data.code !== 200 || !data.tweet) throw new Error("tweet not found");
+        return data.tweet;
+    },
+    async ({ user, id }) => {
+        const data = await fetchJson(`https://api.vxtwitter.com/${user}/status/${id}`);
+        if (typeof data.text !== "string") throw new Error("tweet not found");
+        const media = Array.isArray(data.media_extended) ? data.media_extended : [];
+        return {
+            text: data.text,
+            media: {
+                photos: media.filter(m => m.type === "image" && m.url).map(m => ({ url: m.url })),
+                videos: media.filter(m => m.type !== "image" && m.thumbnail_url).map(m => ({ thumbnail_url: m.thumbnail_url })),
+            },
+        };
+    },
+];
+
+async function fetchTweet(target) {
+    let lastError;
+    for (const provider of X_PROVIDERS) {
+        try {
+            return await provider(target);
+        } catch (e) {
+            lastError = e;
+        }
+    }
+    throw lastError;
+}
+
+/** X(fxtwitter→vxtwitter) / 인스타(fetchInstagramPost 함수) 게시물 → { text, parsed, url(정규화된 게시물 URL) } */
 async function fetchSnsPost(target) {
     if (target.type === "x") {
-        const res = await fetch(`https://api.fxtwitter.com/${target.user}/status/${target.id}`);
-        const data = await res.json();
-        if (data.code !== 200 || !data.tweet) throw new Error("tweet not found");
-        return { text: data.tweet.text || "", parsed: parseTweetData(data.tweet), url: target.url };
+        const tweet = await fetchTweet(target);
+        return { text: tweet.text || "", parsed: parseTweetData(tweet), url: target.url };
     }
     const post = await fetchInstagramPost(target.shareId ? { shareId: target.shareId } : { shortcode: target.id });
     const parsed = parsePostText(post.text || "");
@@ -53,6 +91,7 @@ export default function EventEditModal({
     const [tweetUrl, setTweetUrl] = useState("");
     const [isFetching, setIsFetching] = useState(false);
     const [fetchError, setFetchError] = useState("");
+    const [fetchNotice, setFetchNotice] = useState("");
     const [imageLinkOnly, setImageLinkOnly] = useState(!isNew);
     const [isAutoFetchingImage, setIsAutoFetchingImage] = useState(false);
 
@@ -128,15 +167,18 @@ export default function EventEditModal({
 
     const handleFetchTweet = async () => {
         setFetchError("");
+        setFetchNotice("");
         const target = parseSnsPostUrl(tweetUrl);
         if (!target) { setFetchError("X 또는 인스타그램 게시물 URL을 입력해주세요."); return; }
         setIsFetching(true);
         try {
             const { text: rawText, parsed, url } = await fetchSnsPost(target);
             set("event_url", url);
-            setImgUrl(parsed.img_url || "");
+            // "링크와 이미지만"(기존 이벤트 수정)에서 이미지를 못 찾으면 기존 이미지 유지
+            if (parsed.img_url || !imageLinkOnly) setImgUrl(parsed.img_url || "");
             // 나중에 들어온 이미지가 우선: 가져온 이미지가 있으면 선택한 파일 대신 사용
             if (parsed.img_url) setImageFile(null);
+            else setFetchNotice("게시물 내용은 가져왔지만 이미지를 찾지 못했습니다. 이미지 파일을 직접 올려주세요.");
             if (!imageLinkOnly) {
                 const todayKST = new Date(new Date().getTime() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
                 set("event_name", parsed.event_name || "");
@@ -156,7 +198,8 @@ export default function EventEditModal({
             setErrors({});
             setSubmitted(false);
         } catch {
-            setFetchError("게시물 정보를 가져오지 못했습니다.");
+            // 가져오기 서비스(fxtwitter·oginstagram 등)는 외부 비공식 서비스라 중단될 수 있음 → 수동 입력 안내
+            setFetchError("게시물을 가져오지 못했습니다. 삭제·비공개 게시물이거나 가져오기 서비스가 일시적으로 막혔을 수 있어요. 이미지 파일을 직접 올리고 내용을 입력해주세요.");
         } finally {
             setIsFetching(false);
         }
@@ -221,7 +264,7 @@ export default function EventEditModal({
                         <input
                             type="text"
                             value={tweetUrl}
-                            onChange={e => { setTweetUrl(e.target.value); setFetchError(""); }}
+                            onChange={e => { setTweetUrl(e.target.value); setFetchError(""); setFetchNotice(""); }}
                             onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); handleFetchTweet(); } }}
                             placeholder="X 또는 인스타그램 게시물 URL"
                             className={`${inputClass} flex-1 min-w-0`}
@@ -240,7 +283,8 @@ export default function EventEditModal({
                             가져오기
                         </button>
                     </div>
-                    {fetchError && <p className="text-xs text-red-500 dark:text-red-400 pl-2">{fetchError}</p>}
+                    {fetchError && <p className="text-xs text-left text-red-500 dark:text-red-400 pl-2">{fetchError}</p>}
+                    {fetchNotice && <p className="text-xs text-left text-amber-600 dark:text-amber-400 pl-2">{fetchNotice}</p>}
                     <label className="flex items-center gap-1.5 pl-2 text-xs text-gray-500 dark:text-gray-400 cursor-pointer select-none">
                         <input
                             type="checkbox"
