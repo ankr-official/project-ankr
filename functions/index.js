@@ -1025,6 +1025,7 @@ exports.uploadEventImage = onRequest(
 // ── 인스타그램 게시물 가져오기 (admin "SNS URL로 가져오기") ──
 // 브라우저는 instagram.com을 직접 못 읽고, oginstagram.com(오픈소스 임베드 프록시, MIT)의 ActivityPub JSON은
 // CORS 헤더가 없어 서버에서 중계한다. 이미지 URL은 oginstagram 서명 링크 — 저장 시 uploadEventImage가 R2로 복사.
+// oginstagram이 중단·차단되면 인스타 공식 임베드 페이지 → uuinstagram 순으로 대체 (INSTAGRAM_PROVIDERS).
 const OGINSTAGRAM_ORIGIN = "https://oginstagram.com";
 const INSTAGRAM_SHORTCODE = /^[A-Za-z0-9_-]{1,24}$/;
 
@@ -1069,9 +1070,117 @@ const fetchInstagramThumbnail = async (shortcode) => {
   return url && url.startsWith(`${OGINSTAGRAM_ORIGIN}/`) ? url : null;
 };
 
+class InstagramNotFound extends Error {}
+const PROVIDER_TIMEOUT_MS = 10000;
+
+// 1) oginstagram ActivityPub JSON — 캡션·이미지·작성자·게시일
+const fromOginstagram = async (shortcode) => {
+  const upstream = await fetch(`${OGINSTAGRAM_ORIGIN}/p/${shortcode}/`, {
+    headers: { Accept: "application/activity+json" },
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+  });
+  if (upstream.status === 404) throw new InstagramNotFound();
+  if (!upstream.ok) throw new Error(`oginstagram ${upstream.status}`);
+  const note = await upstream.json();
+  if (note?.type !== "Note") throw new Error("oginstagram unexpected response");
+
+  const images = (Array.isArray(note.attachment) ? note.attachment : [])
+    .filter((a) => typeof a?.url === "string" && a.url.startsWith(`${OGINSTAGRAM_ORIGIN}/`) && /^image\//.test(a.mediaType || ""))
+    .map((a) => a.url);
+  return {
+    text: instagramContentToText(note.content),
+    imgUrl: images[0] || (await fetchInstagramThumbnail(shortcode).catch(() => null)),
+    username: typeof note.attributedTo === "string" ? note.attributedTo.split("/").pop() : null,
+    published: typeof note.published === "string" ? note.published : null,
+  };
+};
+
+// 2) 인스타그램 공식 임베드 페이지 — 제3자 서비스 없이 직접. 서버(데이터센터) IP는 차단될 수 있어 2순위
+//    이미지는 cdninstagram 서명 링크(만료 있음) → 저장 시 uploadEventImage가 R2로 복사
+const fromInstagramEmbed = async (shortcode) => {
+  const r = await fetch(`https://www.instagram.com/p/${shortcode}/embed/captioned/`, {
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; ankr-bot)", Accept: "text/html" },
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+  });
+  if (r.status === 404) throw new InstagramNotFound();
+  if (!r.ok) throw new Error(`instagram embed ${r.status}`);
+  const html = await r.text();
+  const img = html.match(/class="EmbeddedMediaImage"[^>]*\ssrc="([^"]+)"/);
+  const caption = html.match(/<div class="Caption">([\s\S]*?)<div class="CaptionComments">/);
+  if (!img && !caption) throw new Error("instagram embed: no post data");
+  const imgUrl = img ? decodeEntities(img[1]) : null;
+  return {
+    text: caption
+      ? decodeEntities(
+        caption[1]
+          .replace(/<a class="CaptionUsername"[\s\S]*?<\/a>/, "")
+          .replace(/<br\s*\/?>/gi, "\n")
+          .replace(/<[^>]+>/g, ""),
+      ).trim()
+      : "",
+    imgUrl: imgUrl && /^https:\/\/[\w.-]+\.cdninstagram\.com\//.test(imgUrl) ? imgUrl : null,
+    username: caption?.[1].match(/class="CaptionUsername"[^>]*>([^<]+)</)?.[1] || null,
+    published: null,
+  };
+};
+
+// 3) uuinstagram(InstaFix, 다른 운영자) — 봇 UA에만 og 태그 응답. 이미지 /images/{code}/1 → cdninstagram 리다이렉트
+const UUINSTAGRAM_ORIGIN = "https://uuinstagram.com";
+const fromUuinstagram = async (shortcode) => {
+  const r = await fetch(`${UUINSTAGRAM_ORIGIN}/p/${shortcode}/`, {
+    headers: { "User-Agent": "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)" },
+    signal: AbortSignal.timeout(PROVIDER_TIMEOUT_MS),
+  });
+  if (!r.ok) throw new Error(`uuinstagram ${r.status}`);
+  const html = await r.text();
+  const desc = html.match(/<meta property="og:description" content="([^"]*)"/);
+  const img = html.match(/<meta property="og:image" content="(\/images\/[A-Za-z0-9_-]+\/\d+)"/);
+  if (!desc && !img) throw new Error("uuinstagram: no post data");
+  if (desc && /^Post not found/i.test(desc[1])) throw new InstagramNotFound();
+  return {
+    text: desc ? decodeEntities(desc[1]).trim() : "",
+    imgUrl: img ? `${UUINSTAGRAM_ORIGIN}${img[1]}` : null,
+    username: html.match(/<meta name="twitter:title" content="@([\w.]+)"/)?.[1] || null,
+    published: null,
+  };
+};
+
+// 앞 순서부터 시도 — 한 서비스가 중단·차단돼도 가져오기 유지.
+// 캡션·이미지 중 빠진 게 있으면(예: 임베드 페이지의 릴스는 캡션 없음) 다음 순서에서 채움
+const INSTAGRAM_PROVIDERS = [
+  ["oginstagram", fromOginstagram],
+  ["instagram-embed", fromInstagramEmbed],
+  ["uuinstagram", fromUuinstagram],
+];
+
+const fetchInstagramFromProviders = async (shortcode) => {
+  let partial = null;
+  let notFoundCount = 0;
+  for (const [name, provider] of INSTAGRAM_PROVIDERS) {
+    try {
+      const post = await provider(shortcode);
+      partial = partial
+        ? {
+          ...partial,
+          text: partial.text || post.text,
+          imgUrl: partial.imgUrl || post.imgUrl,
+          username: partial.username || post.username,
+        }
+        : { ...post, source: name };
+      if (partial.text && partial.imgUrl) return partial;
+    } catch (error) {
+      if (error instanceof InstagramNotFound) notFoundCount++;
+      console.warn(`⚠️ Instagram provider ${name} failed:`, error?.name === "TimeoutError" ? "timeout" : error?.message);
+    }
+  }
+  if (partial) return partial;
+  if (notFoundCount > 0) throw new InstagramNotFound();
+  throw new Error("All Instagram providers failed");
+};
+
 exports.fetchInstagramPost = onRequest(
   {
-    timeoutSeconds: 30,
+    timeoutSeconds: 60,
     region: "asia-northeast3",
   },
   async (req, res) => {
@@ -1091,30 +1200,11 @@ exports.fetchInstagramPost = onRequest(
       const shortcode = isShare ? await resolveInstagramShare(shareId) : rawShortcode;
       if (!shortcode) return res.status(404).send("Post not found");
 
-      const upstream = await fetch(`${OGINSTAGRAM_ORIGIN}/p/${shortcode}/`, {
-        headers: { Accept: "application/activity+json" },
-        signal: AbortSignal.timeout(20000),
-      });
-      if (upstream.status === 404) return res.status(404).send("Post not found");
-      if (!upstream.ok) return res.status(502).send(`Upstream error (${upstream.status})`);
-
-      const note = await upstream.json();
-      if (note?.type !== "Note") return res.status(502).send("Unexpected upstream response");
-
-      const images = (Array.isArray(note.attachment) ? note.attachment : [])
-        .filter((a) => typeof a?.url === "string" && a.url.startsWith(`${OGINSTAGRAM_ORIGIN}/`) && /^image\//.test(a.mediaType || ""))
-        .map((a) => a.url);
-
-      const imgUrl = images[0] || (await fetchInstagramThumbnail(shortcode).catch(() => null));
-
-      return res.status(200).json({
-        shortcode,
-        text: instagramContentToText(note.content),
-        imgUrl,
-        username: typeof note.attributedTo === "string" ? note.attributedTo.split("/").pop() : null,
-        published: typeof note.published === "string" ? note.published : null,
-      });
+      const post = await fetchInstagramFromProviders(shortcode);
+      return res.status(200).json({ shortcode, ...post });
     } catch (error) {
+      if (error instanceof InstagramNotFound) return res.status(404).send("Post not found");
+      if (error?.message === "All Instagram providers failed") return res.status(502).send("Upstream error");
       if (error?.name === "TimeoutError") return res.status(504).send("Upstream timeout");
       console.error("❌ Error fetching Instagram post:", error);
       return res.status(500).send("Internal Server Error");
