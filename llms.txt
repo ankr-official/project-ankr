@@ -1,0 +1,41 @@
+# ANKR.KR
+
+> 한국 서브컬쳐 DJ 이벤트(애니송클럽·아니쿠라, 원곡, 리믹스, 리듬게임 등)의 일정·장소·장르를 모아 보여주는 캘린더입니다.
+
+- 모든 날짜·시간은 한국 표준시(KST, UTC+9) 기준입니다.
+- 이벤트마다 상세 페이지(https://ankr.kr/event/row{번호})가 있고, 날짜·시간·장소·장르·주최 SNS 링크와 schema.org Event 구조화 데이터를 담고 있습니다.
+- 전체 이벤트 페이지 목록(1461개, 2012년~): https://ankr.kr/sitemap.xml
+- 이 파일은 2026-12-27 02:35 KST 기준이며 3시간마다 갱신됩니다.
+
+## 다가오는 이벤트
+
+- [2026년 12월 27일 (일) RewindFlash - RED TOUR IN SEOUL | DAY 2](https://ankr.kr/event/row1363): 신촌 아지토 · 리믹스, 전자음악, 동인음악
+- [2026년 12월 27일 (일) 17:00 \<NAH: 인간출입금지\> vol.1](https://ankr.kr/event/row1461): 신촌 인피니티클럽 · 리믹스, 전자음악, 동인음악
+- [2026년 12월 31일 (목) 아로아로 카운트다운 2026-2027](https://ankr.kr/event/row1463): 합정 아로아로 · 원곡
+- [2026년 12월 31일 (목) 17:30 Hai crush countdown 2026](https://ankr.kr/event/row1468): 을지로 Hai · Any Song (복합)
+- [2027년 1월 2일 (토) 14:00 School iDol Story Vol.5](https://ankr.kr/event/row1454): 신촌 인피니티클럽 · 원곡, 러브라이브
+- [2027년 1월 3일 (일) 14:00 공공쿠라](https://ankr.kr/event/row1472): 합정 아로아로 · 원곡
+- [2027년 1월 9일 (토) 14:00 OTAKU BOOMBOX VOL.21](https://ankr.kr/event/row1482): 합정 아로아로 · 원곡
+- [2027년 1월 10일 (일) 17:00 SAVE ROOM : horror game protagonist-themed party](https://ankr.kr/event/row1476): 신촌 인피니티클럽 · 공포게임, 게임음악, 플리마켓, 코스프레
+- [2027년 1월 16일 (토) 반동소녀구락부 with 미래세기로의 초대장](https://ankr.kr/event/row1416): 장소 미정 · 동방프로젝트
+- [2027년 1월 16일 (토) 14:00 LISTENtoMY: Planetarium](https://ankr.kr/event/row1467): 대전 워킹베이스 · 보컬로이드
+- [2027년 1월 16일 (토) 14:00 부산 애니런! ACT 6](https://ankr.kr/event/row1474): 부산 양정동 362-27 B1 · 원곡
+- [2027년 1월 16일 (토) 16:00 도주 피의자 수배 전단](https://ankr.kr/event/row1437): 신촌 인피니티클럽 · Any Song (복합)
+- [2027년 1월 23일 (토) KIMCHIKURA × ANISAMA SEOUL 2027 DAY 1](https://ankr.kr/event/row1409): 한강진 블루스퀘어 우리WON뱅킹홀 · 원곡, 라이브
+- [2027년 1월 23일 (토) 14:00 반동소녀구락부 vol.4](https://ankr.kr/event/row1448): 합정 아로아로 · 동방프로젝트
+- [2027년 1월 23일 (토) 17:00 Drink with Osu! (feat. CSL2, Bar Lumen) DAY 1](https://ankr.kr/event/row1480): 녹사평 루멘 · 리듬게임
+- [2027년 1월 24일 (일) KIMCHIKURA × ANISAMA SEOUL 2027 DAY 2](https://ankr.kr/event/row1410): 한강진 블루스퀘어 우리WON뱅킹홀 · 원곡
+- [2027년 1월 24일 (일) 17:00 Drink with Osu! (feat. CSL2, Bar Lumen) DAY 2](https://ankr.kr/event/row1481): 녹사평 루멘 · 리듬게임
+- [2027년 1월 31일 (일) KURASSFIT X ????????](https://ankr.kr/event/row1470): 장소 미정 · 원곡, 우치이베
+- [2027년 2월 13일 (토) KICK THE LIMIT](https://ankr.kr/event/row1478): 장소 미정 · 리믹스, 전자음악, 동인음악
+- [2027년 2월 14일 (일) maidcanbass pok](https://ankr.kr/event/row1477): 장소 미정 · 리믹스, 전자음악, 동인음악
+- [2027년 2월 20일 (토) 대구 애니오타부](https://ankr.kr/event/row1387): 장소 미정 · 원곡
+- [2027년 2월 20일 (토) TETRAPOD'27 - Intermingle](https://ankr.kr/event/row1462): 신촌 YES24 원더로크홀 · 리믹스, 전자음악, 동인음악
+- [2027년 2월 26일 (금) 믹스금지! - 금요일인데 지하돌노래에 믹스나 칠래요?](https://ankr.kr/event/row1453): 장소 미정 · 원곡, 지하돌
+- [2027년 4월 17일 (토) 빵도리쿠라-무겐다이 노노카 왕국](https://ankr.kr/event/row1343): 장소 미정 · 원곡
+
+## 페이지
+
+- [홈 (이벤트 캘린더)](https://ankr.kr/): 예정·지난 이벤트 목록과 달력
+- [이용약관](https://ankr.kr/terms)
+- [개인정보 처리방침](https://ankr.kr/privacy)
